@@ -1,0 +1,8 @@
+name: SoundCloud
+type: module
+description: "Provide SoundCloud integration using njasm/soundcloud."
+package: Custom
+dependencies:
+  - iflc_misc:iflc_misc
+  - iflc_utilities:iflc_utilities
+core_version_requirement: ^10

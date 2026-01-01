@@ -1,0 +1,7 @@
+name: 'IFLC Custom Fields'
+description: 'Creates reusable fields'
+package: Custom
+core_version_requirement: ^8 || ^9 || ^10
+dependencies:
+  field: 'drupal:field'
+type: module

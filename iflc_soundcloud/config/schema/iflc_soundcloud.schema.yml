@@ -1,0 +1,22 @@
+iflc_soundcloud.settings:
+  type: config_object
+  label: "SoundCloud settings"
+  mapping:
+    soundcloud_access_token_production:
+      type: string
+      label: "Production access token"
+    soundcloud_access_token_dev:
+      type: string
+      label: "Development access token"
+    soundcloud_client_id:
+      type: string
+      label: "Client ID"
+    soundcloud_client_secret:
+      type: string
+      label: "Client secret"
+    soundcloud_client_token_refreshed:
+      type: string
+      label: "Token refresh timestamp"
+    soundcloud_mode:
+      type: string
+      label: "Mode (production or dev)"

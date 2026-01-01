@@ -1,0 +1,62 @@
+bible.import_tab:
+  title: 'Import'
+  route_name: bible.import
+  base_route: bible.settings
+  weight: 10
+entity.bible.settings:
+  title: 'Settings'
+  route_name: entity.bible.settings
+  base_route: entity.bible.settings
+entity.bible.view:
+  title: 'View'
+  route_name: entity.bible.canonical
+  base_route: entity.bible.canonical
+entity.bible.edit_form:
+  title: 'Edit'
+  route_name: entity.bible.edit_form
+  base_route: entity.bible.canonical
+entity.bible.delete_form:
+  title: 'Delete'
+  route_name: entity.bible.delete_form
+  base_route: entity.bible.canonical
+  weight: 10
+entity.bible.collection:
+  title: 'Bibles'
+  route_name: entity.bible.collection
+  base_route: system.admin_content
+  weight: 10
+
+entity.bible_book.settings:
+  title: 'Settings'
+  route_name: entity.bible_book.settings
+  base_route: entity.bible_book.settings
+entity.bible_book.view:
+  title: 'View'
+  route_name: entity.bible_book.canonical
+  base_route: entity.bible_book.canonical
+
+entity.bible_verse.settings:
+  title: 'Settings'
+  route_name: entity.bible_verse.settings
+  base_route: entity.bible_verse.settings
+entity.bible_verse.view:
+  title: 'View'
+  route_name: entity.bible_verse.canonical
+  base_route: entity.bible_verse.canonical
+
+entity.bible_note.settings:
+  title: 'Settings'
+  route_name: entity.bible_note.settings
+  base_route: entity.bible_note.settings
+entity.bible_note.view:
+  title: 'View'
+  route_name: entity.bible_note.canonical
+  base_route: entity.bible_note.canonical
+entity.bible_note.edit_form:
+  title: 'Edit'
+  route_name: entity.bible_note.edit_form
+  base_route: entity.bible_note.canonical
+entity.bible_note.collection:
+  title: 'Bible Notes'
+  route_name: view.bible_notes.collection
+  base_route: system.admin_content

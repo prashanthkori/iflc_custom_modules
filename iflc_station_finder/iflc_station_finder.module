@@ -1,0 +1,90 @@
+<?php
+
+/**
+ * Implements hook_element_info_alter().
+ */
+function iflc_station_finder_element_info_alter(&$type) {
+  $type['geofield_proximity']['#process'][] = 'geofield_proximity_element_alter';
+}
+
+/**
+ * Process callback for the geofield_proximity element.
+ */
+function geofield_proximity_element_alter($element, &$form_state, $form) {
+  $element['#title_display'] = 'invisible';
+
+  $element['distance']['#type'] = 'value';
+  $element['distance']['#value'] = $element['distance']['#default_value'];
+
+  $element['unit']['#type'] = 'value';
+  $element['unit']['#value'] = $element['unit']['#default_value'];
+
+  unset($element['origin']['#prefix']);
+  $element['origin']['#attributes']['placeholder'] = t('[city, province] or [postal code]');
+
+  return $element;
+}
+
+/**
+ * Implement hook_preprocess_views_view().
+ */
+function iflc_station_finder_preprocess_views_view(&$vars) {
+  if ('station_finder' == $vars['view']->name) {
+    // @FIXME
+// The Assets API has totally changed. CSS, JavaScript, and libraries are now
+// attached directly to render arrays using the #attached property.
+// 
+// 
+// @see https://www.drupal.org/node/2169605
+// @see https://www.drupal.org/node/2408597
+// drupal_add_js('misc/tableheader.js');
+
+  }
+}
+
+/**
+ * Implement hook_preprocess_views_view_field().
+ */
+function iflc_station_finder_preprocess_views_view_field(&$vars) {
+  if ('station_finder' == $vars['view']->name) {
+    if ('field_location_locality' == $vars['field']->field && 'US' == $vars['row']->field_data_field_location_field_location_country) {
+      $vars['output'] = $vars['row']->field_field_canadian_area[0]['rendered']['#markup'] . ' / ' . $vars['output'];
+    }
+  }
+}
+
+/**
+ * Implement hook_views_query_alter().
+ */
+function iflc_station_finder_views_query_alter(&$view, &$query) {
+  // Inspecting $query, we see that the formula for calculating the radius is in
+  // $query->where[1]['conditions'][1].
+  if ('station_finder' == $view->name && isset($query->where[1]['conditions'][1])) {
+    // Copy an existing LEFT JOIN statement and simply change the table names.
+    $table_name = 'field_data_field_network_power';
+    $tq_array = $query->table_queue['field_data_field_geocode'];
+    $query->table_queue[$table_name] = $tq_array;
+    $query->table_queue[$table_name]['table'] = $table_name;
+    $query->table_queue[$table_name]['alias'] = $table_name;
+
+    $query->table_queue[$table_name]['join'] = clone $query->table_queue['field_data_field_geocode']['join'];
+    $query->table_queue[$table_name]['join']->table = $table_name;
+    $query->table_queue[$table_name]['join']->definition['table'] = $table_name;
+
+    $formula = $query->where[1]['conditions'][1]['field'];
+    $query->where[1]['conditions'][1]['field'] = str_replace(100, 'field_data_field_network_power.field_network_power_value', $formula);
+  }
+}
+
+/**
+ * Implements hook_node_presave().
+ */
+function iflc_station_finder_node_presave(\Drupal\node\NodeInterface $node) {
+  if ('radio_station' == $node->getType()) {
+    $node_wrapper = entity_metadata_wrapper('node', $node);
+    $location = $node_wrapper->field_location->value();
+    if ('CA' == $location['country']) {
+      $node_wrapper->field_canadian_area = $location['locality'] . ', ' . $location['administrative_area'];
+    }
+  }
+}

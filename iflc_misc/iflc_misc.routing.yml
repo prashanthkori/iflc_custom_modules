@@ -1,0 +1,7 @@
+iflc_misc.content_config:
+  path: '/admin/content/iflc'
+  defaults:
+    _form: '\Drupal\iflc_misc\Form\ContentConfigForm'
+    _title: 'Insight for Living Canada'
+  requirements:
+    _permission: 'administer nodes'

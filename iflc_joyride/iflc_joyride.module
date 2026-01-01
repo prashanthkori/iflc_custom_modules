@@ -1,0 +1,119 @@
+<?php
+
+/**
+ * @file
+ * Contains iflc_joyride.module.
+ */
+
+use Drupal\Core\Render\Markup;
+use Drupal\Core\Routing\RouteMatchInterface;
+
+/**
+ * Implements hook_preprocess_block().
+ */
+function iflc_joyride_preprocess_block(&$variables)
+{
+    // Get the renderer service.
+    $renderer = \Drupal::service('renderer');
+    // Get the path matcher service.
+    $path_matcher = \Drupal::service('path.matcher');
+
+    // Check if it's the front page.
+    if ($path_matcher->isFrontPage()) {
+        // Get the block plugin ID. In Drupal 10, this is the string ID of the block.
+        // Examples: 'system_powered_by_block', 'yourmodule_yourcustomblock'.
+        $plugin_id = isset($variables['elements']['#plugin_id']) ? $variables['elements']['#plugin_id'] : (isset($variables['plugin_id']) ? $variables['plugin_id'] : '');
+
+        // Ensure content is rendered to a string for manipulation if it's an array.
+        if (isset($variables['content']) && is_array($variables['content'])) {
+            $content_to_render = $variables['content'];
+            unset($content_to_render['#cache'], $content_to_render['#lazy_builder']);
+            $rendered_content = (string) $renderer->renderRoot($content_to_render);
+        } elseif (isset($variables['content']) && is_string($variables['content'])) {
+            $rendered_content = $variables['content'];
+        } else {
+            $rendered_content = '';
+        }
+
+        $modified_content = $rendered_content;
+
+        // IMPORTANT CAVEAT REGARDING BLOCK IDS:
+        // The following switch statement uses the numeric Block IDs (BIDs) from your Drupal 7 module
+        // directly in the 'case' statements (e.g., case 138:).
+        //
+        // In Drupal 10, blocks are identified by string-based plugin IDs (e.g., 'my_module_my_block_name'),
+        // which is stored in the $plugin_id variable above.
+        //
+        // When PHP's switch statement compares $plugin_id (a string) to a numeric case:
+        // - If $plugin_id is a string like "138", it WILL match 'case 138:'.
+        // - If $plugin_id is a string like "my_block_identifier", it WILL NOT match 'case 138:'.
+        //
+        // Standard Drupal 10 block plugin IDs are typically descriptive strings, not plain numbers.
+        // Therefore, THE FOLLOWING SWITCH STATEMENT WILL LIKELY NOT WORK AS INTENDED
+        // UNLESS YOUR DRUPAL 10 PLUGIN IDs ARE NUMERIC STRINGS CORRESPONDING TO D7 BIDs.
+        //
+        // TO MAKE THIS FUNCTION CORRECTLY IN DRUPAL 10, YOU MUST:
+        // 1. Identify the actual Drupal 10 string plugin ID for each block from your D7 site.
+        //    (e.g., the D7 block with BID 138 might now be 'custom_current_broadcast_block' in D10).
+        // 2. Modify the 'case' statements below to use these Drupal 10 string plugin IDs:
+        //    Example: Instead of 'case 138:', use 'case 'custom_current_broadcast_block':'.
+        //
+        // The structure below fulfills the request to use D7 BIDs in the switch, but requires
+        // the above understanding and modification to be functional in Drupal 10.
+
+        switch ($plugin_id) {
+            case 138: // D7 BID for Current Broadcast. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('<div class="Broadcast__player Broadcast__player--mini">', '<div id="welcome4" class="Broadcast__player Broadcast__player--mini">', $modified_content);
+                $modified_content = str_replace('<span class="views-field-view-node"><a', '<span class="views-field-view-node"><a id="welcome5"', $modified_content);
+                break;
+
+            case 103: // D7 BID for New. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('<a href="/connect">', '<a id="welcome6" href="/connect">', $modified_content);
+                break;
+
+            case 377: // D7 BID for Ministry Offer. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('class="Ministry_Offer__button"', 'id="welcome7" class="Ministry_Offer__button"', $modified_content);
+                break;
+
+            case 135: // D7 BID for Current Devotional. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('<span class="field-content"><a', '<span class="field-content"><a id="welcome8"', $modified_content);
+                $modified_content = str_replace('<h3 class="content-box--item--heading">', '<h3 id="welcome9" class="content-box--item--heading">', $modified_content);
+                break;
+
+            case 139: // D7 BID for Video. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('<div class="field-content"><a', '<div class="field-content"><a id="welcome11"', $modified_content);
+                break;
+
+            case 137: // D7 BID for Articles. D10: Replace with actual string plugin ID.
+                $from = '>...read more</a>';
+                $from_pattern = '/' . preg_quote($from, '/') . '/';
+                $modified_content = preg_replace($from_pattern, ' id="welcome12">...read more</a>', $modified_content, 1);
+                $modified_content = str_replace('<a href="/library/article">', '<a id="welcome13" href="/library/article">', $modified_content);
+                break;
+
+            case 422: // D7 BID for Featured Resource. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('class="Featured_Resource__button"', 'id="welcome14" class="Featured_Resource__button"', $modified_content);
+                break;
+
+            case 346: // D7 BID for Paws and Tales. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('<a href="/paws-tales"', '<a id="welcome15" href="/paws-tales"', $modified_content);
+                break;
+
+            case 206: // D7 BID for Top Bar Links. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('<a href="/about"', '<a id="welcome18" href="/about"', $modified_content);
+                $modified_content = str_replace('<a href="/support"', '<a id="welcome19" href="/support"', $modified_content);
+                $modified_content = str_replace('<a href="/connect"', '<a id="welcome20" href="/connect"', $modified_content);
+                $modified_content = str_replace('<a href="/library/all"', '<a id="welcome21" href="/library/all"', $modified_content); // Corrected typo from D7: ""
+                break;
+
+            case 105: // D7 BID for Contact Us. D10: Replace with actual string plugin ID.
+                $modified_content = str_replace('1-30445', '<span id="welcome22">1-30445</span>', $modified_content);
+                break;
+        }
+
+        if ($modified_content !== $rendered_content) {
+            $variables['content'] = ['#markup' => Markup::create($modified_content)];
+            // Consider cache implications. Modifying rendered output can affect cacheability.
+        }
+    }
+}

@@ -1,0 +1,155 @@
+<?php
+
+
+/**
+ * Implements hook_field_presave().
+ *
+ * Force iflc_links to be absolute links.
+ */
+function iflc_links_field_field_presave($entity_type, $entity, $field, $instance, $langcode, &$items) {
+  if ($field['type'] === 'iflc_links') {
+    //items is an array that holds multiple values for the field
+    foreach ($items as &$item) {
+      if (strpos($item['href'], '.') === FALSE) {
+        $item['href'] = Drupal::Url::fromUserInput($item['href'], ['absolute' => TRUE])->toString();
+
+         // If we are changing the event in a non-production
+        // site (e.g. new.insightforliving.ca)
+        global $base_url;
+        $production = 'https://www.insightforliving.ca';
+        if (strpos($production, $base_url) !== 0) {
+          $item['href'] = str_replace($base_url, $production, $item['href']);
+        }
+      }
+      elseif (strpos($item['href'], 'http') !== 0) {
+        $item['href'] = 'https://' . $item['href'];
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_field_info().
+ */
+function iflc_links_field_field_info() {
+    return [
+      'iflc_links' => [
+        'label' => t('Links'),
+        'description' => t('The label and url of a link.'),
+        'instance_settings' => [
+          // Maximum length of the label.
+          'label_maxlength' => 24,
+        ],
+        'default_widget' => 'iflc_link_widget',
+        'default_formatter' => 'iflc_link_formatter',
+      ],
+    ];
+  }
+
+/**
+ * Implements hook_field_schema().
+ */
+function iflc_links_field_field_schema($field) {
+    if ('iflc_links' == $field['type']) {
+      $schema['columns']['label'] = [
+        'type' => 'varchar',
+        // Assign a generous length. If we assign a length that might be too low
+        // for future use, we have to recreate the schema and if we want to
+        // preserve data that is already saved, it would take more work importing
+        // the existing data to the new schema.
+        'length' => 255,
+        'not null' => FALSE,
+      ];
+      $schema['columns']['href'] = [
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+      ];
+  
+      // We are not creating any index since we will most likely not query using
+      // labels and hrefs.
+      return $schema;
+    }
+  }
+
+  /**
+ * Implements hook_field_is_empty().
+ */
+function iflc_links_field_field_is_empty($item, $field) {
+    if ('iflc_links' == $field['type']) {
+      return empty($item['href']);
+    }
+  }
+  
+  /**
+   * Implements hook_field_validate().
+   */
+  function iflc_links_field_field_validate($entity_type, $entity, $field, $instance, $langcode, &$items, &$errors) {
+    if ('iflc_links' == $field['type']) {
+      foreach ($items as $delta => &$item) {
+        if (strpos($item['href'], 'http') !== 0) {
+          $item['href'] = 'https://' . $item['href'];
+        }
+  
+        if (!filter_var($item['href'], FILTER_VALIDATE_URL)) {
+          $errors[$field['field_name']][$delta][] = [
+            'error' => 'iflc_link_href',
+            'message' => t('You entered an invalid URL.'),
+          ];
+        }
+      }
+    }
+  }
+
+  /**
+ * Implements hook_field_widget_info().
+ */
+function iflc_links_field_field_widget_info() {
+    return [
+      'iflc_link_widget' => [
+        'label' => t('Default'),
+        'description' => t('Provides a separate textfield for the label and url.'),
+        'field types' => ['iflc_links'],
+        'behaviors' => [
+          'multiple values' => FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED,
+          'default value' => FieldStorageDefinitionInterface::DEFAULT_VALUE_CALLBACK,
+        ]
+      ],
+    ];
+  }
+
+  /**
+ * Implements hook_field_widget_form().
+ */
+function iflc_links_field_widget_form(&$form, &$form_state, $field, $instance, $langcode, $items, $delta, $element) {
+    $base = $element;
+  
+    $defaults = [];
+    foreach (['label', 'href'] as $key) {
+      $defaults[$key] = $items[$delta][$key] ?? '';
+    }
+  
+    if ('iflc_link_widget' == $instance['widget']['type']) {
+      $element['#attached']['library'][] = 'iflc_links_field/iflc_link_widget';
+  
+      $element['label'] = [
+          '#type' => 'textfield',
+          '#title' => t('Label'),
+          '#default_value' => $defaults['label'],
+          '#maxlength' => $instance['settings']['label_maxlength'],
+          '#size' => $instance['settings']['label_maxlength'] + 4,
+          '#attributes' => ['class' => ['field-links']],
+          '#required' => FALSE,
+          // @todo add a datalist.
+        ] + $base;
+  
+      $element['href'] = [
+          '#type' => 'textfield',
+          '#title' => t('URL'),
+          '#default_value' => $defaults['href'],
+          '#attributes' => ['class' => ['field-links']],
+        ] + $base;
+    }
+  
+    return $element;
+  }

@@ -1,0 +1,10 @@
+.form-item-cc-prop-email-property > label,
+#edit-cc-prop-addl > .form-type-select > label {
+  width: 150px;
+  display: inline-block;
+}
+
+#edit-cc-prop-addl > .form-type-select {
+  margin: 0;
+  padding: 5px 0;
+}

@@ -1,0 +1,10 @@
+type: module
+name: Bible
+description: Import and read Bible translations in Drupal
+core_version_requirement: ^9 || ^10
+package: Church
+
+# Information added by Drupal.org packaging script on 2024-09-19
+version: '3.0.x-dev'
+project: 'bible'
+datestamp: 1726741648

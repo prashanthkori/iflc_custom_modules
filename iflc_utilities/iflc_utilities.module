@@ -1,0 +1,649 @@
+<?php
+
+use Drupal\node\Entity\Node;
+use Drupal\file\Entity\File;
+use Drupal\Core\Link;
+use Drupal\Core\Url;
+use Drupal\Component\Utility\NestedArray;
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function iflc_utilities_form_webform_client_form_alter(&$form, $form_state)
+{
+    $rel_components = [];
+    $components = $form['#node']->webform['components'];
+    $component = current($components);
+
+    while ($component && count($rel_components) != 2) {
+        if (in_array($component['#form_key'], ['postal_code', 'province'])) {
+            $rel_components[$component['#form_key']] = $component['cid'];
+        }
+        $component = next($components);
+    }
+
+    // Add validation to postal_code fields if province and postal_code exists.
+    if (count($rel_components) == 2) {
+        // Get parents of postal_code and province
+        $parents = ['postal_code' => ['postal_code'], 'province' => ['province']];
+        foreach ($rel_components as $form_key => $cid) {
+            $component = $components[$cid];
+            while ($component['pid']) {
+                $component = $components['pid'];
+                array_unshift($parents[$form_key], $component['#form_key']);
+            }
+        }
+
+        // In Drupal 10, we need to use NestedArray::setValue() and NestedArray::getValue().
+        $postal_code = NestedArray::getValue($form['submitted'], $parents['postal_code']);
+        $postal_code['#element_validate'][] = '_element_validate_postal_code';
+        NestedArray::setValue($form['submitted'], $parents['postal_code'], $postal_code);
+
+        $form_state->set('prov_parents', $parents['province']);
+    }
+}
+
+/**
+ * #element_validate callback to validate Canadian postal codes.
+ */
+function _element_validate_postal_code(&$element, $form_state)
+{
+    $postal_code = trim($element['#value']);
+
+    $values = $form_state->getValue('submitted');
+    $province = NestedArray::getValue($values, $form_state->get('prov_parents'));
+
+    if (empty($postal_code) || empty($province)) {
+        return;
+    }
+
+    if (!_validate_postal_code($postal_code, $province)) {
+        $form_state->setErrorByName($element, t('The postal code does not match with the province selected'));
+    }
+}
+
+/**
+ * Helper function that rewrites certain error messages.
+ *
+ * It is an IFLC-standard that "e-mail" would be rewritten to "email".
+ *
+ * Also, the default drupal message "!name is required" would be changed to
+ * "This field is required." These error messages are made inline
+ * so there won't be an issue in terms of figuring out the context of the
+ * error. If the error messages are displaying on top of the form (which is
+ * drupal's default behavior) then our generic error message "This field is
+ * required" will NOT make sense.
+ *
+ * @param string $err_msg
+ *  The original error message passed by reference.
+ *
+ * @param bool | array $element
+ *  The renderable array of the element that triggered the error. FALSE if it
+ *  is an error not triggered by form.
+ */
+function _rewrite_error_message(&$err_msg, $element = [])
+{
+    // Use StringTranslationTrait for translation
+    $t = \Drupal::translation();
+
+    if (!empty($element['#title'])) {
+        // Catch all "!name field is required" error messages and rewrite it to
+        // a generic "This field is required."
+        // See _webform_client_form_validate().
+        $default_err_msg = $t->translate('!name field is required.', ['!name' => $element['#title']]);
+
+        if ($err_msg === $default_err_msg) {
+            $err_msg = $t->translate('This field is required.');
+        }
+    }
+
+    // Replace 'e-mail' and 'E-mail' with 'email' and 'Email'
+    $err_msg = str_replace(['e-mail', 'E-mail'], ['email', 'Email'], $err_msg);
+}
+
+/**
+ * Helper function that checks whether the given postal code is valid.
+ *
+ * This logic is encapsulated to a separate function so it can be reused.
+ */
+function _validate_postal_code($code, $province)
+{
+    $mapping = [
+        'T' => 'AB',
+        'V' => 'BC',
+        'R' => 'MB',
+        'E' => 'NB',
+        'A' => 'NL',
+        'B' => 'NS',
+        'X' => ['NT', 'NU'],
+        'C' => 'PE',
+        'S' => 'SK',
+        'Y' => 'YT',
+        'K' => 'ON',
+        'L' => 'ON',
+        'M' => 'ON',
+        'N' => 'ON',
+        'P' => 'ON',
+        'G' => 'QC',
+        'H' => 'QC',
+        'J' => 'QC'
+    ];
+
+    $firstChar = strtoupper($code[0]);
+    return isset($mapping[$firstChar]) ? (is_array($mapping[$firstChar]) ? in_array($province, $mapping[$firstChar]) : $mapping[$firstChar] === $province) : false;
+}
+
+/**
+ * Render a menu tree using menu_build_tree and menu_tree_output.
+ *
+ * Retrieves a menu tree using menu_build_tree, then creates a renderable array
+ * using menu_tree_output then renders the array into HTML output using
+ * drupal_render.
+ *
+ * @param $tree
+ *   Flag whether to return an HTML markup of the menu or an array of the menu.
+ *
+ * @return
+ *   A rendered menu.
+ */
+function _iflc_render_menu_tree($menu_name, $parameters, $tree = FALSE)
+{
+    // Get the MenuLinkTree service.
+    $menu_link_tree = \Drupal::service('menu.link_tree');
+
+    // Load the menu tree based on the parameters.
+    $menu_tree = $menu_link_tree->load($menu_name, $parameters);
+
+    // Transform the tree using menu link manipulators.
+    $manipulators = [
+        ['callable' => 'menu.default_tree_manipulators:checkAccess'],
+        ['callable' => 'menu.default_tree_manipulators:generateIndexAndSort'],
+    ];
+    $menu_tree = $menu_link_tree->transform($menu_tree, $manipulators);
+
+    if ($tree) {
+        // Return the raw menu tree if requested.
+        return $menu_tree;
+    }
+
+    // Build the render array for the menu tree.
+    $render_array = $menu_link_tree->build($menu_tree);
+
+    // Get the Renderer service and render the menu.
+    $renderer = \Drupal::service('renderer');
+    return $renderer->render($render_array);
+}
+
+/**
+ * Appends a comma to the broadcast title if it ends with a punctuation mark.
+ *
+ * This function is used before appending the "Part #" to the broadcast title.
+ *
+ * If the title ends with a punctuation mark, we should append the "Part #"
+ * without a comma. Otherwise, append the "Part #" with a comma.
+ */
+function _append_part_num_to_title_prep($broadcast_title): string
+{
+    $punctuation_marks = ['?', '!', '"', "'"];
+    $last_character = substr($broadcast_title, -1);
+    if (!in_array($last_character, $punctuation_marks, true)) {
+        $broadcast_title .= ',';
+    }
+
+    return $broadcast_title;
+}
+
+/**
+ * Helper function to get the position last punctuation mark. (?,!,",',')
+ *
+ * This is used to extract the message title of the single message's series.
+ */
+function _iflc_get_last_punctuation_pos($string): string
+{
+    $pos = [
+        'ques_mark' => strrpos($string, '?'),
+        'excl_mark' => strrpos($string, '!'),
+        'dquote_mark' => strrpos($string, '"'),
+        "squote_mark" => strrpos($string, "'"),
+        'comma' => strrpos($string, ','),
+    ];
+
+    $highest = -1;
+    $punctuation_mark = '';
+    foreach ($pos as $key => $position) {
+        if ($position !== false && $position > $highest) {
+            $highest = $position;
+            $punctuation_mark = $key;
+        }
+    }
+
+    $mark = $punctuation_mark . '|';
+    $position = ($punctuation_mark === 'comma') ? $highest : $highest + 1;
+
+    return $mark . $position;
+}
+
+/**
+ * Helper function to get a field_image form element.
+ *
+ * This form element can be added into a renderable form array.
+ */
+function _retrieve_field_image_element(&$form, $form_state)
+{
+    // Create a new Node entity of type 'article'.
+    $entity = Node::create(['type' => 'article']);
+
+    // Load the entity form display.
+    $form_display = \Drupal::entityTypeManager()
+        ->getStorage('entity_form_display')
+        ->load('node.article.default');
+
+    // Ensure the form display exists.
+    if (!$form_display) {
+        return [];
+    }
+
+    // Build the form element for 'field_image'.
+    $form_display->buildForm($entity, $form, $form_state);
+
+    return $form['field_image'] ?? [];
+}
+
+/**
+ * Save a file referenced by a block permanently.
+ *
+ * @param $fid
+ *   The file id used to load the object. The file array in
+ *   form_state['values'] is not the same as a file object loaded
+ *   through file_load().
+ */
+function save_block_file_permanently($fid, $module, $file_usage_object_id)
+{
+    // Load the file entity by its ID.
+    $file = File::load($fid);
+
+    if ($file) {
+        // Set the file status to permanent.
+        $file->setPermanent();
+
+        // Save the updated file entity.
+        $file->save();
+
+        // Add the file usage record.
+        \Drupal::service('file.usage')->add($file, $module, 'block', $file_usage_object_id);
+    }
+}
+
+/**
+ * Delete a file referenced by a block permanently.
+ *
+ * @param $fid
+ *   The file id used to load the object. The file array in
+ *   form_state['values'] is not the same as a file object loaded
+ *   through file_load().
+ */
+function delete_block_file_permanently($fid, $module, $file_usage_object_id)
+{
+    // Load the file entity.
+    $file = File::load($fid);
+
+    if ($file) {
+        // Remove file usage references.
+        \Drupal::service('file.usage')->delete($file, $module, 'block', $file_usage_object_id);
+
+        // Delete the file permanently.
+        $file->delete();
+    }
+}
+
+/**
+ * Helper function to delete an array element that has a certain value.
+ *
+ * This function uses array_search which only returns the key of the first
+ * value.
+ */
+function _delete_array_value(&$array, $value): void
+{
+    $key = array_search($value, $array, true);
+    if ($key !== false) {
+        unset($array[$key]);
+    }
+}
+
+/**
+ * Helper function to retrieve menu_link info based on path and menu.
+ *
+ * Given a path, grab information like ID and IDs of parent menu items. A path
+ * can be in multiple menus so we have to pass the menus to search in as well.
+ * Drupal, at least currently, does not have a helper function for this.
+ *
+ * We only use this function for menu items that have parents. We filter out
+ * menu items that are "main links." or menu items that do not have parents.
+ * Links or paths are sometimes listed multiple times in the same menu.
+ * For instance, our resource library have main links "Audio Library",
+ * "Resource Library", etc which have the same paths as their first child:
+ * "Date"; We need "Date" explicitly listed so there will be a "Date" option in
+ * the Sort-by menu.
+ *
+ * Note:
+ * This function was originally created to grab the menu_name the path is in.
+ * Back then, we did not use menu_get_active_menu_names() since they return all
+ * menus that are active and not just the menu that the current page is in
+ * despite what the documentation says (as of July 27, 2015).
+ *
+ * @param $menus
+ *   An array of menus (e.g. 'menu-top-menu'). We will look for the path in
+ *   these menus.
+ * @return bool|array
+ *   This function retrieves the following info from the 'menu_links' table:
+ *   - menu_name : the name of the menu the path is in.
+ *   - mlid : the menu link ID.
+ *   - p1 to p3 : "Parents" of the path. See system_schema for menu_links.
+ */
+function _get_menu_link_info($menus = ['main'], $path = NULL)
+{
+    if ($path === NULL) {
+        $path = \Drupal::service('path.current')->getPath();
+    }
+
+    $database = \Drupal::database();
+    $query = $database->select('menu_link', 'ml')
+        ->fields('ml', ['menu_name', 'mlid', 'p1', 'p2', 'p3'])
+        ->condition('menu_name', $menus, 'IN')
+        ->condition('parent', '0', '!=') // Equivalent to checking if it has a parent
+        // Filter out menu items that do not have parents. This way, if we query for
+        // a sort by date page, information for the child menu item "Date" will be
+        // returned instead of the parent menu item, for instance "Resource Library"
+        ->condition('link.uri', 'internal:/' . $path, 'LIKE'); // Match internal paths correctly
+
+    $result = $query->execute();
+
+    // Sometimes there are multiple records because of the menu bug in drupal
+    // See Case#313 [https://iflc.fogbugz.com/f/cases/313/] ; These mlids are
+    // known to be cruft so let us not log them in watchdog
+    $cruft = [
+        'menu-resource-library' => ['490'], // Library-specific menu items
+    ];
+
+    $menu = false;
+    while ($record = $result->fetchAssoc()) {
+        if ($menu) {
+            // Check if the duplicate menu is leftover by the Drupal system.
+            // See case 313 in FogBugz for details about this bug in Drupal.
+            $is_cruft = isset($cruft[$menu['menu_name']]) && in_array($menu['id'], $cruft[$menu['menu_name']]);
+            if (!$is_cruft) {
+                // Log warning using Drupal 10's logger service
+                \Drupal::logger('iflc_misc')->notice('Multiple menu_item records found for @path. Please clean up your menu items.', [
+                    '@path' => $path,
+                    'link' => Link::fromTextAndUrl('Path', Url::fromUserInput($path))->toString(),
+                ]);
+            }
+        }
+
+        $menu = $record;
+    }
+
+    return $menu;
+}
+
+function _googlize_breadcrumbs($breadcrumbs_links)
+{
+    //Attributes for google Breadcrumbs
+    $options = [
+        'attributes' => [
+            'property' => 'item',
+            'typeof' => 'WebPage',
+        ],
+        'absolute' => TRUE,
+        'html' => TRUE,
+    ];
+
+    $rendered_links = [];
+    foreach ($breadcrumbs_links as $key => $link) {
+        $rendered_links[] = Link::fromTextAndUrl('<span property="name">' . $link['title'] . '</span>', $link['url'], $options);
+        $content = $key + 1;
+        $rendered_links[] = $rendered_links . '<meta property="position" content="' . $content . '">';
+    }
+
+    return $rendered_links;
+}
+
+/**
+ * Displays watchdog error if current user has admin privileges.
+ */
+function _iflc_notify_error($module, $message, $link)
+{
+    // Get the current user.
+    $current_user = \Drupal::currentUser();
+
+    // Check if the user has the 'administer site configuration' permission.
+    if ($current_user->hasPermission('administer site configuration')) {
+        // Get the Messenger service and display the error message.
+        \Drupal::messenger()->addError($message . ' ' . $link, 'error');
+    }
+
+    // Get the Logger service and log the error.
+    \Drupal::logger($module)->error($message, ['link' => $link]);
+}
+
+/**
+ * Notify site admin by email and logs.
+ *
+ * @param  $info
+ *   (optional) An associative array of additional options, with the following
+ *   elements:
+ *   - 'link': Relevant link for the notification.
+ *   - ...other miscellaneous info.
+ */
+function _notify_site_admin($module, $subj, $message, $info)
+{
+    $site_email = \Drupal::config('system.site')->get('mail');
+
+    // Prepare email parameters.
+    $params = [
+        'subj' => $subj,
+        'msg'  => $message,
+        'misc' => $info,
+    ];
+
+    // Send email.
+    $mailManager = \Drupal::service('plugin.manager.mail');
+    $langcode = \Drupal::languageManager()->getDefaultLanguage()->getId();
+    $mailManager->mail('iflc_utilities', 'notify_admin', $site_email, $langcode, $params);
+
+    // Create link.
+    $link = Link::fromTextAndUrl('View submission', Url::fromUri($info['link']))->toString();
+
+    // Log message.
+    \Drupal::logger($module)->notice($message . ' ' . $link);
+}
+
+/**
+ * Implements hook_mail().
+ */
+function iflc_utilities_mail($key, &$message, $params)
+{
+    if ($key === 'notify_admin') {
+        // Set email subject.
+        $message['subject'] = '[insightforliving.ca] ' . $params['subj'];
+
+        // Initialize email body.
+        $message['body'] = [$params['msg']];
+
+        $details = '';
+        foreach ($params['misc'] as $key => $value) {
+            if (is_array($value)) {
+                $subdetails = '* ' . $key . " *\n";
+                foreach ($value as $val) {
+                    $subdetails .= $val . "\n";
+                }
+                $message['body'][] = $subdetails;
+            } else {
+                $details .= $value . "\n";
+            }
+        }
+
+        // Append details to the email body.
+        $message['body'][] = $details;
+    }
+}
+
+/**
+ * Implements hook_field_info_alter().
+ */
+function iflc_utilities_field_info_alter(array &$info) {
+  // Add our callback to image fields
+  if (isset($info['image'])) {
+    $info['image']['property_callbacks'][] = 'iflc_utilities_metadata_field_image_callback';
+  }
+}
+
+/**
+ * Property callback for the 'image' field type.
+ *
+ * Add dimensions property to 'image' fields so they will be available
+ * as tokens.
+ *
+ * @see entity_metadata_field_image_callback().
+ * @see entity_property_field_item_image_info().
+ */
+function iflc_utilities_metadata_field_image_callback(&$fields,  $entity_type)
+{
+    foreach ($fields as $field_name => $field_definition) {
+        if ($field_definition->getType() === 'image') {
+            // Add width and height properties to the image field.
+            $fields[$field_name]->setPropertyDefinitions([
+                'width' => [
+                    'type' => 'text',
+                    'label' => t('The width of the image in px'),
+                ],
+                'height' => [
+                    'type' => 'text',
+                    'label' => t('The height of the image in px'),
+                ],
+            ]);
+        }
+    }
+}
+
+/**
+ * Implements hook_webform_select_options_info().
+ */
+function iflc_utilities_webform_select_options_info()
+{
+    return [
+        'ca_provinces' => [
+            'title' => t('Canadian Provinces'),
+            'options callback' => '_webform_options_ca_provinces',
+            'file' => 'inc/webform_options.inc',
+        ]
+    ];
+}
+
+/**
+ * Implements hook_webform_validation_validators().
+ */
+function iflc_utilities_webform_validation_validators()
+{
+    return [
+        'validate_postal_code' => [
+            'name' => 'Validate Canadian postal code',
+            'component_types' => ['textfield', 'select'],
+            'custom_error' => TRUE,
+            'custom_data' => [
+                'label' => t('Province'),
+                'description' => t('The province element to match the postal code against.'),
+            ],
+            'description' => t('verifies that the postal code matches the province selected.'),
+            'min_components' => 2,
+            'max_components' => 2,
+        ],
+    ];
+}
+
+/**
+ * Custom Webform validation handler.
+ */
+function iflc_utilities_webform_validation_validate($validator_name, $items, $components, $rule)
+{
+    if ('validate_ca_postal_code' === $validator_name) {
+        $province = $items['item_' . $rule['data']] ?? null;
+
+        // Remove the province component to isolate the postal code.
+        unset($items['item_' . $rule['data']]);
+
+        $postal_code_key = key($items);
+        $postal_code = $items[$postal_code_key] ?? '';
+
+        $errors = [];
+        if (!empty($postal_code) && !empty($province)) {
+            if (!_validate_postal_code($postal_code, $province)) {
+                $errors[$postal_code_key] = $rule['error_message'];
+            }
+        }
+
+        if (!isset($errors[$postal_code_key])) {
+            $trimmed_code = str_replace(' ', '', $postal_code);
+            $pattern = '/^([A-Za-z][0-9]){3}$/';
+
+            if (!preg_match($pattern, $trimmed_code)) {
+                $errors[$postal_code_key] = \Drupal::translation()->translate('Invalid postal code.');
+            }
+        }
+        return $errors;
+    }
+    return [];
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function iflc_utilities_form_webform_validation_manage_rule_alter(&$form, $form_state)
+{
+    if ($form['rule']['validator']['#value'] === 'validate_ca_postal_code') {
+        $form['rule']['data']['#access'] = FALSE;
+        $form['rule']['rule_components']['#description'] = t('Select the postal code and province that will be used for this validation rule.');
+
+        // Ensure the validation function is added properly in Drupal 10.
+        $form['#validate'][] = '_set_custom_data_validate_ca_postal_code';
+    }
+}
+
+/**
+ * Custom validation for CA postal code selection.
+ */
+function _set_custom_data_validate_ca_postal_code(&$form, $form_state)
+{
+    $components = $form_state->getBuildInfo()['args'][0]->webform['components'];
+    $values = $form_state->getValue('rule_components');
+
+    foreach ($values as $c) {
+        // Whatever is the 'select' field of the two, we assume to be the province.
+        if ($c && $components[$c]['type'] == 'select') {
+            $form_state->setValue('data', $c);
+            $province = TRUE;
+            break;
+        }
+    }
+
+    if (!isset($province)) {
+        $form_state->setErrorByName('rule_components', t('Please select the province element (a select field). If the province element is not a select field, inform the web developer.'));
+    }
+}
+
+/**
+ * Check if string is a valid timestamp.
+ *
+ * From http://stackoverflow.com/a/2524761
+ *
+ * @param $timestamp
+ * @return bool
+ *
+ * var_dump(is_valid_timestamp("1234567890")); // true
+ * var_dump(is_valid_timestamp("123abc")); // false
+ */
+function is_valid_timestamp($timestamp)
+{
+    return ctype_digit($timestamp) || (is_numeric($timestamp) && (int)$timestamp == $timestamp);
+}
+

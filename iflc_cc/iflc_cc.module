@@ -1,0 +1,43 @@
+<?php
+
+
+/**
+ * Implements hook_menu().
+ */
+function iflc_cc_menu()
+{
+    $items = array();
+
+    $items['admin/config/services/cc'] = array(
+        'title' => 'Constant Contact',
+        'description' => 'Setup and configure your integration with the Constant Contact API.',
+        'page callback' => 'drupal_get_form',
+        'page arguments' => array('iflc_cc_settings_form'),
+        'access arguments' => array('administer site configuration')
+    );
+
+    $items['admin/config/services/cc/lists'] = array(
+        'title' => 'Lists',
+        'description' => 'Import your constant contact lists to the site.',
+        'page callback' => 'drupal_get_form',
+        'page arguments' => array('iflc_cc_lists_form'),
+        'access arguments' => array('administer site configuration'),
+    );
+
+    return $items;
+}
+
+
+/**
+ * Implements hook_help().
+ */
+function iflc_cc_help($route_name) {
+  switch ($route_name) {
+    case 'iflc_cc.settings':
+      return '<p>' . t('Setup and configure your integration with the Constant Contact API.') . '</p>';
+
+    case 'iflc_cc.lists':
+      return '<p>' . t('Import your Constant Contact lists to the site.') . '</p>';
+  }
+}
+

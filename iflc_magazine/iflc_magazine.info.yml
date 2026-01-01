@@ -1,0 +1,5 @@
+name: IFLC Insights Magazine
+type: module
+description: "Allows updating the front page block and magazine page by editing the Issuu ID."
+package: Custom
+core_version_requirement: ^8 || ^9 || ^10

@@ -1,0 +1,756 @@
+/**
+ * Helper function to check if timestamp is valid.
+ */
+function is_valid_timestamp($timestamp) {
+  return is_numeric($timestamp) && $timestamp > 0;
+}
+
+/**<?php
+
+/**
+ * @file
+ * Provides different customizations such as custom blocks.
+ */
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Url;
+use Drupal\Core\Link;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FormatterInterface;
+use Drupal\Core\Render\Markup;
+use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\node\NodeInterface;
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
+use Drupal\field\FieldConfigInterface;
+
+// todo Prevent Deletion of these term IDs D:
+/**
+ * Article Term IDs. Used in iflc_sign_ups_preprocess_node().
+ */
+define('DEVOTIONAL_TID', 2);
+define('MAGAZINE_TID', 3);
+define('EAPPEAL_TID', 4);
+
+/**
+ * Audio Term IDs.
+ */
+define('LIFETRAC_AUDIO_TID', 7);
+define('INSIGHTS_AUDIO_TID', 6);
+
+/**
+ * Video Term IDs.
+ */
+define('VIDEO_INSIGHTS_TID', 5);
+
+/**
+ * Node IDs of highly customized pages. These nodes have their own page
+ * templates which contains all the content.
+ */
+define('ABOUT_PAGE_NID', 103);
+define('SUPPORT_PAGE_NID', 109);
+define('CONNECT_PAGE_NID', 2719);
+
+/**
+ * menu_name for the top menu. Prepared in the backend UI.
+ */
+define('TOP_MENU_NAME', 'menu-top-menu');
+define('BREADCRUMB_MENU_NAME', 'menu-breadcrumb');
+
+/**
+ * Delta of custom blocks by the block module.
+ */
+define('COPYRIGHT_BLOCK_DELTA', 6);
+
+/**
+ * Implements hook_help().
+ */
+function iflc_misc_help($route_name, RouteMatchInterface $route_match) {
+  switch ($route_name) {
+    case 'help.page.iflc_misc':
+      return '<p>' . t('Provides different customizations such as custom blocks for IFLC domain.') . '</p>';
+  }
+}
+
+/**
+ * Implements hook_theme().
+ */
+function iflc_misc_theme() {
+  return [
+    'foundation_lightbox' => [
+      'variables' => [
+        'items' => NULL,
+        'images' => NULL,
+        'options' => NULL,
+        'entity' => NULL,
+      ],
+      'template' => 'foundation-lightbox',
+    ],
+  ];
+}
+
+/**
+ * Implements hook_preprocess_html().
+ */
+function iflc_misc_preprocess_html(&$variables) {
+  $route_match = \Drupal::routeMatch();
+  $route_name = $route_match->getRouteName();
+  
+  if ($route_name == 'entity.node.edit_form' || strpos($route_name, 'node.add') === 0) {
+    $variables['#attached']['library'][] = 'iflc_misc/ckeditor';
+  }
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function iflc_misc_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  $form_object = $form_state->getFormObject();
+  
+  if (method_exists($form_object, 'getEntity') && $form_object->getEntity() instanceof NodeInterface) {
+    $node = $form_object->getEntity();
+    
+    if (isset($form['field_topic'])) {
+      $form['#attached']['library'][] = 'iflc_misc/field_topic';
+    }
+    
+    // Attach link widget CSS for any link fields
+    $field_definitions = $node->getFieldDefinitions();
+    foreach ($field_definitions as $field_name => $field_definition) {
+      if ($field_definition->getType() === 'link' && isset($form[$field_name])) {
+        $form['#attached']['library'][] = 'iflc_misc/iflc_link_widget';
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_form_BASE_FORM_ID_alter() for node_form.
+ */
+function iflc_misc_form_node_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  // Add helper instructions.
+  if (isset($form['created']['widget'][0]['value']['#description'])) {
+    $form['created']['widget'][0]['value']['#description'] .= '<br/>' . t('If this node is scheduled to be published, the "Authored on" date will automatically copy the "Publish on" date');
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for daily_devotional forms.
+ */
+function iflc_misc_form_node_daily_devotional_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  if (isset($form['created']['widget'][0]['value'])) {
+    $form['created']['widget'][0]['value']['#element_validate'][] = '_validate_devotional_authored_on';
+  }
+
+  if (isset($form['publish_on']['widget'][0]['value'])) {
+    $form['publish_on']['widget'][0]['value']['#element_validate'][] = '_validate_devotional_publish_on';
+  }
+}
+
+/**
+ * #element_validate callback for devotional authored on date.
+ */
+function _validate_devotional_authored_on($element, FormStateInterface $form_state) {
+  $publish_on_values = $form_state->getValue('publish_on');
+  
+  // Only validate authored on date if publish_on date does not exist.
+  if (empty($publish_on_values[0]['value'])) {
+    $author_on_date = $element['#value'] ? strtotime($element['#value']) : time();
+    $date = date('Y-m-d', $author_on_date);
+    $link = 'read/devotional/' . $date;
+    
+    $path_alias_manager = \Drupal::service('path_alias.manager');
+    $source = $path_alias_manager->getPathByAlias('/' . $link);
+    
+    if ($source !== '/' . $link) {
+      $form_object = $form_state->getFormObject();
+      $node = $form_object->getEntity();
+      
+      if (!$node->id() || '/node/' . $node->id() != $source) {
+        $url = Url::fromUserInput('/' . $link);
+        $args = ['@link' => $url->toString(), '%date' => $date];
+        \Drupal::messenger()->addError(t('A <a href="@link">devotional</a> is already created on %date.', $args));
+        $form_state->setError($element, t('A <a href="@link">devotional</a> is already created on %date.', $args));
+      }
+    }
+  }
+}
+
+/**
+ * #element_validate callback for devotional publish on date.
+ */
+function _validate_devotional_publish_on($element, FormStateInterface $form_state) {
+  $link = 'read/devotional/' . $element['#value'];
+  
+  $path_alias_manager = \Drupal::service('path_alias.manager');
+  $source = $path_alias_manager->getPathByAlias('/' . $link);
+  
+  if ($source !== '/' . $link) {
+    $form_object = $form_state->getFormObject();
+    $node = $form_object->getEntity();
+    
+    if (!$node->id() || '/node/' . $node->id() != $source) {
+      $url = Url::fromUserInput('/' . $link);
+      $args = ['@link' => $url->toString(), '%date' => $element['#value']];
+      \Drupal::messenger()->addError(t('A <a href="@link">devotional</a> is already created on %date.', $args));
+      $form_state->setError($element, t('A <a href="@link">devotional</a> is already created on %date.', $args));
+    }
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for event forms.
+ */
+function iflc_misc_form_node_event_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  // Set menu link enabled as default
+  if (isset($form['menu'])) {
+    $form['menu']['enabled']['#default_value'] = 1;
+    $form['menu']['link']['link_title']['#description'] = t('The title set here will be the title displayed in the breadcrumbs.');
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter() for radio_station forms.
+ */
+function iflc_misc_form_node_radio_station_form_alter(&$form, FormStateInterface $form_state, $form_id) {
+  if (isset($form['field_canadian_area'])) {
+    $form['field_canadian_area']['widget'][0]['value']['#states'] = [
+      'visible' => [
+        ':input[name="field_location[0][country_code]"]' => ['value' => 'US'],
+      ],
+    ];
+  }
+}
+
+/**
+ * Implements hook_preprocess_page().
+ */
+function iflc_misc_preprocess_page(&$variables) {
+  $route_match = \Drupal::routeMatch();
+  
+  // Check for 404 status
+  $request = \Drupal::request();
+  $exception = $request->attributes->get('exception');
+  if ($exception && $exception->getStatusCode() == 404) {
+    return;
+  }
+
+  // Place sitelinks searchbox in the front page
+  if (\Drupal::service('path.matcher')->isFrontPage()) {
+    $module_path = \Drupal::service('extension.list.module')->getPath('iflc_misc');
+    $sitelinks_search_box = file_get_contents($module_path . '/js/sitelinks_search_box.inc');
+    
+    $element = [
+      '#type' => 'html_tag',
+      '#tag' => 'script',
+      '#value' => Markup::create($sitelinks_search_box),
+      '#attributes' => ['type' => 'application/ld+json'],
+      '#weight' => 9999,
+    ];
+    $variables['page']['#attached']['html_head'][] = [$element, 'sitelinks_search_box'];
+    return;
+  }
+
+  $route_name = $route_match->getRouteName();
+  if ($route_name == 'entity.node.canonical' && $variables['node']) {
+    iflc_misc_preprocess_page_of_node($variables);
+    return;
+  }
+
+  // Add values for the title bars and subtitles
+  $library_path_components = _get_resource_library_components();
+  if ($library_path_components) {
+    $resource = $library_path_components['resource'];
+    $vocabulary = $library_path_components['vocabulary'];
+    
+    if (_validate_sidebar_menu_visibility($resource, $vocabulary)) {
+      $variables['title'] = t('Resource Library');
+    }
+  }
+}
+
+/**
+ * Setup titles + blue-bar titles.
+ */
+function iflc_misc_preprocess_page_of_node(&$variables) {
+  $node = $variables['node'];
+  $variables['subtitle_classes'] = '';
+
+  if (!in_array($node->bundle(), ['page', 'webform', 'event'])) {
+    $variables['subtitle'] = $variables['title'];
+    $variables['title'] = str_replace('_', ' ', $node->bundle());
+
+    // Place breadcrumbs in insights-on-the-bible pages.
+    if ($node->bundle() == 'insights_on_the_bible') {
+      $parent_title = 'Insights on the Bible';
+      $parent_link = Url::fromUserInput('/read/insights-bible')->toString();
+      $current_title = $node->getTitle();
+      $variables['show_breadcrumb'] = TRUE;
+
+      _set_two_level_breadcrumb($variables, $parent_title, $parent_link, $current_title);
+    }
+  } else {
+    $menu_title = _get_active_menu_title();
+    
+    $variables['subtitle'] = $variables['title'];
+    $variables['title'] = strip_tags($menu_title);
+
+    // Place breadcrumbs in pages in the top-menu's children pages.
+    if ($menu_item = _get_menu_link_info([TOP_MENU_NAME, BREADCRUMB_MENU_NAME])) {
+      // Set up breadcrumbs logic here
+      $breadcrumbs = _build_breadcrumbs_for_menu_item($menu_item);
+      if ($breadcrumbs) {
+        _set_breadcrumbs($variables, $breadcrumbs, $menu_title);
+      }
+    }
+  }
+
+  // Add "Current" to the front of relevant blue bar titles.
+  if (in_array($node->id(), [102])) {
+    $variables['title'] = "Current " . $variables['title'];
+  }
+}
+
+/**
+ * Implements hook_entity_presave().
+ */
+function iflc_misc_entity_presave(EntityInterface $entity) {
+  if ($entity->getEntityTypeId() !== 'node') {
+    return;
+  }
+
+  /** @var \Drupal\node\NodeInterface $node */
+  $node = $entity;
+
+  // If purchase link of the broadcast does not have the protocol, add it automatically.
+  if ($node->hasField('field_purchase_link') && !$node->get('field_purchase_link')->isEmpty()) {
+    $link = trim($node->get('field_purchase_link')->value);
+    if (strpos($link, 'http') !== 0) {
+      $link = 'https://' . $link;
+      $node->set('field_purchase_link', $link);
+    }
+  }
+
+  // Handle video HTTPS conversion
+  if ($node->bundle() == 'video' && $node->hasField('field_video') && !$node->get('field_video')->isEmpty()) {
+    $video = $node->get('field_video')->getValue()[0];
+    if (isset($video['video_url']) && strpos($video['video_url'], 'https://') === FALSE) {
+      $video['video_url'] = str_replace('http://', 'https://', $video['video_url']);
+      $node->set('field_video', $video);
+    }
+  }
+
+  // Handle scheduler date copying
+  if ($node->hasField('publish_on') && !$node->get('publish_on')->isEmpty()) {
+    $publish_on = $node->get('publish_on')->value;
+    $publish_timestamp = is_numeric($publish_on) ? $publish_on : strtotime($publish_on);
+    $node->setCreatedTime($publish_timestamp);
+  }
+
+  // Create redirects for daily devotional date changes
+  if ($node->bundle() == 'daily_devotional' && !$node->isNew()) {
+    $original = $node->original;
+    if ($original && $node->getCreatedTime() != $original->getCreatedTime()) {
+      $date = date('Y-m-d', $node->getCreatedTime());
+      $from_url = 'read/devotional/' . $date;
+      
+      // Check if redirect already exists
+      $redirect_repository = \Drupal::service('redirect.repository');
+      if (!$redirect_repository->findBySourcePath($from_url)) {
+        $path_alias = \Drupal::service('path_alias.manager')->getAliasByPath('/node/' . $node->id());
+        
+        if ($from_url != ltrim($path_alias, '/')) {
+          $redirect = \Drupal::service('redirect.repository')->create();
+          $redirect->setSource($from_url);
+          $redirect->setRedirect('entity:node/' . $node->id());
+          $redirect->setStatusCode(301);
+          $redirect->save();
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Implements hook_preprocess_node().
+ */
+function iflc_misc_preprocess_node(&$variables) {
+  /** @var \Drupal\node\NodeInterface $node */
+  $node = $variables['node'];
+  
+  // List node types with specific preprocess functions
+  $node_types = ['insights_on_the_bible', 'event'];
+  if (in_array($node->bundle(), $node_types)) {
+    $function = __FUNCTION__ . '_' . $node->bundle();
+    if (function_exists($function)) {
+      $function($variables);
+    }
+  }
+
+  // Remove links
+  if (isset($variables['content']['links'])) {
+    unset($variables['content']['links']);
+  }
+
+  // Add posted date in an article resource
+  if (in_array($variables['node']->bundle(), ['daily_devotional', 'article'])) {
+    $weight = -5;
+
+    // Place post-date just right after body when it's an article
+    if ($node->bundle() == 'article' && $variables['view_mode'] == 'full') {
+      $weight = isset($variables['content']['body']['#weight']) ? 
+        $variables['content']['body']['#weight'] + 0.5 : $weight;
+    }
+
+    $date = date('F j, Y', $node->getCreatedTime());
+    $url = Url::fromRoute('view.library.page_1');
+    $link = Link::fromTextAndUrl($date, $url, [
+      'attributes' => [
+        'class' => ['field-item', 'inline'],
+        'title' => t('Discover more resources in our library'),
+      ]
+    ])->toString();
+
+    $variables['content']['posted_date'] = [
+      '#prefix' => '<div class="field">',
+      '#suffix' => '</div>',
+      '#markup' => '<div class="field-label">' . t('Date') . ':</div> ' . $link,
+      '#weight' => $weight,
+      '#field_name' => 'posted_date'
+    ];
+  }
+}
+
+/**
+ * Implements hook_preprocess_node__TYPE() for insights_on_the_bible.
+ */
+function iflc_misc_preprocess_node_insights_on_the_bible(&$variables) {
+  /** @var \Drupal\node\NodeInterface $node */
+  $node = $variables['node'];
+  
+  if ($variables['view_mode'] == 'full') {
+    $node_url = $node->toUrl()->toString();
+    $book_name = str_replace('/read/insights-bible/', '', $node_url);
+    $args = [
+      '@book' => $node->getTitle(),
+      '@link' => Url::fromUserInput('/library/all/scripture/' . $book_name)->toString(),
+    ];
+
+    $variables['content']['resource_library_link'] = [
+      '#markup' => '<p class="content-box--content--footer-tag">' . 
+        t('Find resources in the book of @book in our <a href="@link">resource library.</a>', $args) . '</p>',
+      '#weight' => 25,
+    ];
+
+    // Add pagers. 1240 is the first book (Genesis) and 1306 is the last book (Revelation).
+    $previous = $next = '&nbsp;';
+    $node_storage = \Drupal::entityTypeManager()->getStorage('node');
+    
+    if (1240 != $node->id()) {
+      $previous_book_nid = $node->id() - 1;
+      while (!($previous_book = $node_storage->load($previous_book_nid)) && $previous_book_nid > 0) {
+        $previous_book_nid--;
+      }
+      if ($previous_book) {
+        $previous = Link::fromTextAndUrl($previous_book->getTitle(), $previous_book->toUrl())->toString();
+      }
+    }
+
+    if (1306 != $node->id()) {
+      $next_book_nid = $node->id() + 1;
+      while (!($next_book = $node_storage->load($next_book_nid)) && $next_book_nid < 2000) {
+        $next_book_nid++;
+      }
+      if ($next_book) {
+        $next = Link::fromTextAndUrl($next_book->getTitle(), $next_book->toUrl())->toString();
+      }
+    }
+
+    $pager_items = [
+      ['class' => ['pager-previous'], 'data' => Markup::create($previous)],
+      ['class' => ['pager-next'], 'data' => Markup::create($next)],
+    ];
+
+    $variables['content']['pager'] = [
+      '#theme' => 'item_list',
+      '#items' => $pager_items,
+      '#title' => NULL,
+      '#list_type' => 'ul',
+      '#attributes' => ['class' => ['pager']],
+      '#weight' => 50,
+    ];
+  } else {
+    $node_url = $node->toUrl()->toString();
+    $t_args = ['@link' => $node_url, '@book' => $node->getTitle()];
+    $read_more_link = t('Read more about the <a href="@link">book of @book.</a>', $t_args);
+    
+    if (isset($variables['content']['body'][0]['#text'])) {
+      $variables['content']['body'][0]['#text'] .= '<p>' . $read_more_link . '</p>';
+    }
+  }
+}
+
+/**
+ * Implements hook_preprocess_node__TYPE() for event.
+ */
+function iflc_misc_preprocess_node_event(&$variables) {
+  /** @var \Drupal\node\NodeInterface $node */
+  $node = $variables['node'];
+  
+  $weight = 2;
+  if (isset($variables['content']['field_event_date'])) {
+    $weight = $variables['content']['field_event_date']['#weight'] - 0.5;
+  }
+
+  $variables['content']['field_title'] = [
+    '#prefix' => '<div class="field field_event_title">',
+    '#suffix' => '</div>',
+    '#markup' => '<h5 class="event_title">' . $node->getTitle() . '</h5>',
+    '#weight' => $weight,
+    '#field_name' => 'field_title'
+  ];
+
+  $variables['title'] = '';
+}
+
+/**
+ * Helper function to get a valid end date from the field_date.
+ */
+function _get_end_date($field_date) {
+  $end_date = $field_date['value2'] ?? NULL;
+  if (!isset($end_date)) {
+    $end_date = $field_date['value'];
+  }
+  return $end_date;
+}
+
+/**
+ * Helper function to validate block visibility of sidebar_menu in the library.
+ */
+function _validate_sidebar_menu_visibility($resource, $vocabulary) {
+  // Check if this is a 404 page
+  $request = \Drupal::request();
+  $exception = $request->attributes->get('exception');
+  if ($exception && $exception->getStatusCode() == 404) {
+    return FALSE;
+  }
+
+  return _validate_library_url($resource, $vocabulary);
+}
+
+/**
+ * Helper function to get GUID of a node.
+ */
+function _get_feed_item_guid($node_id, $importer) {
+  $database = \Drupal::database();
+  return $database->query("SELECT guid FROM {feeds_item} WHERE entity_id = :id AND id = :importer", [
+    ':id' => $node_id, 
+    ':importer' => $importer
+  ])->fetchField();
+}
+
+/**
+ * Check whether the article is of a specified article type.
+ */
+function _is_of_article_type($node, $article_type_tids) {
+  if (!$node->hasField('field_article_type') || $node->get('field_article_type')->isEmpty()) {
+    return FALSE;
+  }
+  
+  $article_types = $node->get('field_article_type')->referencedEntities();
+  $article_type_tids = array_combine($article_type_tids, $article_type_tids);
+  
+  foreach ($article_types as $article_type) {
+    if (isset($article_type_tids[$article_type->id()])) {
+      return $article_type->id();
+    }
+  }
+  return FALSE;
+}
+
+/**
+ * Set breadcrumbs helper function.
+ */
+function _set_breadcrumbs(&$variables, $breadcrumbs, $current_title) {
+  $breadcrumb_links = _googlize_breadcrumbs($breadcrumbs);
+  $breadcrumb_links[] = '<a href="#" class="unavailable">' . $current_title . '</a>';
+  
+  $breadcrumb = \Drupal::service('breadcrumb');
+  // Note: You'll need to implement custom breadcrumb logic for Drupal 10
+  $variables['show_breadcrumb'] = TRUE;
+}
+
+/**
+ * Set two level breadcrumb helper function.
+ */
+function _set_two_level_breadcrumb(&$variables, $parent_title, $parent_link, $current_title) {
+  $breadcrumb_links = [
+    [
+      'title' => $parent_title,
+      'href' => $parent_link,
+    ],
+  ];
+
+  $breadcrumb_links = _googlize_breadcrumbs($breadcrumb_links);
+  $breadcrumb_links[] = '<a href="#" class="unavailable">' . $current_title . '</a>';
+  
+  // Note: You'll need to implement custom breadcrumb logic for Drupal 10
+  $variables['show_breadcrumb'] = TRUE;
+}
+
+/**
+ * Helper function to get active menu title.
+ */
+function _get_active_menu_title() {
+  $route_match = \Drupal::routeMatch();
+  $route = $route_match->getRouteObject();
+  
+  if ($route) {
+    $title = \Drupal::service('title_resolver')->getTitle(\Drupal::request(), $route);
+    return $title;
+  }
+  
+  return '';
+}
+
+/**
+ * Helper function to build breadcrumbs for menu item.
+ */
+function _build_breadcrumbs_for_menu_item($menu_item) {
+  // Implementation depends on your menu structure
+  // This is a placeholder for the breadcrumb building logic
+  return [];
+}
+
+/**
+ * Helper function to get menu link info.
+ */
+function _get_menu_link_info($menu_names = []) {
+  // Implementation depends on your menu structure
+  // This is a placeholder for menu link info retrieval
+  return NULL;
+}
+
+/**
+ * Helper function to googlize breadcrumbs.
+ */
+function _googlize_breadcrumbs($breadcrumbs) {
+  // Implementation for breadcrumb formatting
+  return $breadcrumbs;
+}
+
+/**
+ * Helper function to get resource library components.
+ */
+function _get_resource_library_components() {
+  // Implementation depends on your library structure
+  return NULL;
+}
+
+/**
+ * Helper function to validate library URL.
+ */
+function _validate_library_url($resource, $vocabulary) {
+  // Implementation depends on your validation logic
+  return TRUE;
+}
+
+/**
+ * Helper function to check if timestamp is valid.
+ */
+function is_valid_timestamp($timestamp) {
+  return is_numeric($timestamp) && $timestamp > 0;
+}
+
+/**
+ * Helper function to check if broadcast is uninterrupted.
+ */
+function _is_uninterrupted_broadcast($end_date, $start_date) {
+  // Implementation for broadcast continuity check
+  $end_timestamp = strtotime($end_date);
+  $start_timestamp = strtotime($start_date);
+  
+  // Check if the gap is less than or equal to 1 day
+  return ($start_timestamp - $end_timestamp) <= 86400; // 24 hours in seconds
+}
+
+/**
+ * Implements hook_views_data_alter().
+ */
+function iflc_misc_views_data_alter(array &$data) {
+  // Add any custom Views data alterations here if needed
+  // This replaces the old hook_views_plugins() functionality
+}
+
+/**
+ * Implements hook_preprocess_views_view().
+ */
+function iflc_misc_preprocess_views_view(&$variables) {
+  $view = $variables['view'];
+  
+  // Add custom preprocessing for specific views
+  if ($view->id() == 'some_view_id') {
+    // Add custom logic here
+  }
+}
+
+/**
+ * Implements hook_preprocess_views_view_list().
+ */
+function iflc_misc_preprocess_views_view_list(&$variables) {
+  if ($variables['title'] == 'Searching the Scriptures Studies') {
+    $blurb = '<div class="Study_Resources__blurb"><p>You&rsquo;ve enjoyed hearing Chuck Swindoll&rsquo;s messages on the <em>Insight for Living</em> broadcast. Now you can study the Bible alongside Chuck using the same methods he uses!</p>';
+    $blurb .= '<p>Based on the principles in Chuck&rsquo;s book, <em>Searching the Scriptures: Find the Nourishment Your Soul Needs</em>, the Searching the Scriptures (STS) Studies accompany Chuck&rsquo;s messages on the broadcast. These downloadable PDF studies will:</p>';
+    $blurb .= '<ul><li>Guide you through the biblical text of the current broadcast</li>';
+    $blurb .= '<li>Show you how to glean profound truths from God's Word</li>';
+    $blurb .= '<li>Help you understand, apply, and communicate God's Word</li>';
+    $blurb .= '<li>Give you simple Bible-study steps anyone can follow</li></ul></div>';
+    $variables['list_type_prefix'] = $blurb . ($variables['list_type_prefix'] ?? '');
+  }
+
+  if ($variables['title'] == 'Message Mates') {
+    $blurb = '<div class="Study_Resources__blurb"><p>Previously released Message Mates are still available for use when studying the series with which they correspond. Click the appropriate link below to find the right study tool for each series.</p></div>';
+    $variables['list_type_prefix'] = $blurb . ($variables['list_type_prefix'] ?? '');
+  }
+}
+
+/**
+ * Implements hook_preprocess_views_view_field().
+ */
+function iflc_misc_preprocess_views_view_field(&$variables) {
+  $view = $variables['view'];
+  
+  if ($view->id() == 'video_resources' && $view->current_display == 'latest_video_block') {
+    if ($variables['field']->field == 'field_video_thumbnail_path') {
+      $entity = $variables['row']->_entity;
+      
+      if ($entity && $entity->hasField('field_video') && !$entity->get('field_video')->isEmpty()) {
+        $video_data = $entity->get('field_video')->getValue()[0];
+        
+        if (isset($video_data['video_data'])) {
+          $data = unserialize($video_data['video_data']);
+          $thumbnail_url = $data[0]['snippet']['thumbnails']['medium']['url'] ?? 
+            'https://i.ytimg.com/vi/' . 
+            explode('=', $video_data['video_url'])[1] . 
+            '/mqdefault.jpg';
+        } else {
+          $thumbnail_url = 'https://i.ytimg.com/vi/' . 
+            explode('=', $video_data['video_url'])[1] . 
+            '/mqdefault.jpg';
+        }
+
+        $thumbnail = '<img src="' . $thumbnail_url . '">';
+        $url = $entity->toUrl();
+        
+        $variables['output'] = [
+          '#type' => 'link',
+          '#title' => ['#markup' => $thumbnail],
+          '#url' => $url,
+          '#attributes' => [
+            'class' => ['th', 'Video_Link']
+          ],
+        ];
+      }
+    }
+  }
+}

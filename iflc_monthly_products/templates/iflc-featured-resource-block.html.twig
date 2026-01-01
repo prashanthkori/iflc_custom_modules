@@ -1,0 +1,10 @@
+<div class="featured-resource-block">
+  {% if product_title %}
+    <h3 class="featured-resource-block__title">{{ product_title }}</h3>
+  {% endif %}
+  {% if product_link %}
+    <div class="featured-resource-block__button-wrapper">
+      <a href="{{ product_link }}" class="featured-resource-block__button">{{ 'View Details'|t }}</a>
+    </div>
+  {% endif %}
+</div>

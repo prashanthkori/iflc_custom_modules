@@ -1,0 +1,336 @@
+<?php
+
+/**
+ * Return List ID
+ */
+function iflc_mailchimp_getListID()
+{
+    return \Drupal::config('iflc_mailchimp.settings')->get('mailchimp_list') ?? '1cbc35d23f';
+}
+
+/**
+ * Return the List Object. Use what is set in settings.php or use the default
+ * production list.
+ */
+function iflc_mailchimp_getMailchimpList()
+{
+    $mailchimpListID = iflc_mailchimp_getListID();
+
+    return mailchimp_get_list($mailchimpListID);
+}
+
+/**
+ * Subscribe an email to Mailchimp 
+ *
+ * @TODO Send merge fields
+ */
+function iflc_mailchimp_subscribeUser(&$form, &$form_state)
+{
+    $listID = iflc_mailchimp_getListID();  //Mailchimp List ID
+    $input = $form_state->getValues()['submitted']; //Form Input
+    $mailchimpConfig = $form['#node']->webform['mailchimp']; //Mailchimp Configuration
+    $email = $input[$mailchimpConfig['email_property']]; //Email Address
+    $member = mailchimp_get_memberinfo($listID, $email); //Mailchimp Member Info
+
+    // If member does not exist, subscribe
+    if (!isset($member->id)) {
+        mailchimp_subscribe($listID, $email);
+
+        $member = mailchimp_get_memberinfo($listID, $email);
+    }
+
+    //interests and merge fields
+    $intArr = isset($member->interests) ? (array) $member->interests : [];
+    $merge = isset($member->merge_fields) ? (array) $member->merge_fields : [];
+
+    //skip if no interests exist
+    if ($intArr == []) {
+        return;
+    }
+
+    //update interests
+    foreach ($mailchimpConfig['groups'] as $group) {
+        foreach ($group as $interest => $subscribe) {
+            if (!array_key_exists($interest, $intArr)) {
+                \Drupal::logger('mailchimp')->warning('@email was unable to subscribe to an interest (@interest) because it does not exist', array(
+                    '@email' => $email,
+                    '@interest' => $interest,
+                ));
+
+                continue;
+            }
+
+            if ($intArr[$interest] == true) {
+                continue;
+            }
+
+            $intArr[$interest] = $subscribe == 0 ? false : true;
+        }
+    }
+    
+    //update merge fields
+    if (isset($mailchimpConfig['merge_fields'])) {
+        foreach ($mailchimpConfig['merge_fields'] as $cid => $field) {
+            if ($field != '--') {
+                $merge[$field] = empty($input[$cid]) ? $merge[$field] : $input[$cid];
+            }
+        }
+    }
+
+    //Update the Member in Mailchimp
+    return mailchimp_update_member($listID, $email, $merge, $intArr);
+}
+
+/**
+ * Implements hook_node_load(). 
+ */
+function iflc_mailchimp_node_load(array &$entities) {
+    // Quick check to see if we need to do anything at all for these nodes.
+    // Only proceed if the nodes we are dealing with have webform enabled.
+    $webform_types = \Drupal\webform\Entity\Webform::loadMultiple();
+    $webform_types = array_keys($webform_types);
+  
+    foreach ($entities as $entity) {
+      if ($entity instanceof NodeInterface && in_array($entity->bundle(), $webform_types, true)) {
+        // If values in $entity->get('webform')->getValue() are retrieved,
+        // then we do not need to serialize since the 'mailchimp' value is already an array.
+        if ($entity->hasField('webform') && is_string($entity->get('webform')->getValue()[0]['mailchimp'] ?? null)) {
+          $value = unserialize($entity->get('webform')->getValue()[0]['mailchimp']);
+          $entity->set('webform', ['mailchimp' => $value]);
+        }
+      }
+    }
+  }
+
+/**
+ * Implements hook_webform_node_defaults_alter(). 
+ */
+function iflc_mailchimp_webform_node_defaults_alter(&$defaults)
+{
+    $defaults['mailchimp'] = [
+        'enable' => 0,
+        'email_property' => 0,
+        'groups' => [],
+        'addl_properties' => [],
+    ];
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter(). 
+ */
+function iflc_mailchimp_form_webform_configure_form_alter(&$form, &$form_state, $form_id)
+{
+    //default values
+    $defaults = $form['#node']->webform['mailchimp'];
+
+    // Add the Mailchimp configuration fieldset.
+    $form['mailchimp'] = array(
+        '#ife_mode' => 'disabled',
+        '#type' => 'fieldset',
+        '#title' => t('Mailchimp'),
+        '#collapsible' => TRUE,
+        '#collapsed' => !is_null($defaults['enable']) ? !$defaults['enable'] : TRUE,
+        '#weight' => 50,
+        '#tree' => TRUE,
+    );
+
+    // Get the email component and other components.
+    $email_components = $other_components = [];
+    $node = $form['#node'];
+    foreach ($node->webform['components'] as $cid => $component) {
+        if ('email' == $component['type']) {
+            $email_components[$cid] = $component['name']; //component of type email
+        } elseif ('fieldset' != $component['type']) {
+            $other_components[$cid] = $component['name']; //components that are not email or fieldset
+        }
+    }
+
+    // Enable configuration only if at least 1 email component exists.
+    if (empty($email_components)) {
+        $note = t('An email component must exist to integrate with Mailchimp.');
+        $form['mailchimp']['note'] = ['#markup' => $note];
+        return;
+    }
+
+    // Enable checkbox
+    $form['mailchimp']['enable'] = [
+        '#type' => 'checkbox',
+        '#title' => t('Integrate this webform with Mailchimp'),
+        '#default_value' => $defaults['enable'],
+    ];
+
+    // Put the rest of the configuration in a fieldset so we can collectively
+    // hide them, instead of having a #states attribute for each property.
+    $form['mailchimp']['prop'] = [
+        '#type' => 'fieldset',
+        '#title' => t('Select Groups'),
+        '#collapsible' => FALSE,
+        '#states' => [
+            'visible' => [':input[name="mailchimp[enable]"]' => ['checked' => TRUE]],
+        ],
+    ];
+
+    //Load Mailchimp List
+    $list = iflc_mailchimp_getMailchimpList();
+    if (is_null($list)) {
+        $note = t('There was an error loading the list.');
+        $form['mailchimp']['note'] = ['#markup' => $note];
+
+        return;
+    }
+
+    //add interest groups
+    $form['mailchimp']['prop']['groups'] = mailchimp_interest_groups_form_elements($list, $defaults['groups']);
+
+    //add email component selector
+    $form['mailchimp']['prop']['email_property'] = [
+        '#type' => 'select',
+        '#title' => t('E-mail address'),
+        '#description' => t('The email address component. The value in this component should be the email being subscribed.'),
+        '#options' => $email_components,
+        '#default_value' => $defaults['email_property'],
+        '#states' => [
+            'required' => [':input[name="mailchimp[enable]"]' => ['checked' => TRUE]],
+        ],
+    ];
+
+    //add merge fields
+    if (!empty($other_components)) {
+        $form['mailchimp']['prop']['merge_fields'] = [
+            '#type' => 'container',
+            '#prefix' => '<strong>' . t('Merge Fields') . '</strong>',
+        ];
+
+        // Merge Fields
+        $merge_fields = mailchimp_get_mergevars([iflc_mailchimp_getListID()]);
+        $options = ['--'];
+
+        foreach ($merge_fields[iflc_mailchimp_getListID()] as $field) {
+            if ($field->public && $field->tag != 'EMAIL') {
+                $options[$field->tag] = $field->name;
+            }
+        }
+
+        foreach ($other_components as $cid => $component) {
+            $form['mailchimp']['prop']['merge_fields'][$cid] = [
+                '#type' => 'select',
+                '#title' => $component,
+                '#options' => $options,
+                '#default_value' => (isset($defaults['merge_fields'][$cid])) ? $defaults['merge_fields'][$cid] : '--',
+            ];
+        }
+    }
+
+    //add validation and submission handlers
+    $form['#validate'][] = 'iflc_mailchimp_validate';
+    array_unshift($form['#submit'], 'iflc_mailchimp_submit');
+
+    //add css
+    $path = \Drupal::service('extension.path.resolver')->getPath('module', 'iflc_mailchimp');
+    $form['#attached']['css'][] =  $path . '/iflc_mailchimp.css';
+}
+
+/**
+ * Validation callback for the form, webform_configure_form.
+ */
+function iflc_mailchimp_validate($form, &$form_state)
+{
+    // If Mailchimp is not enabled, skip validation.
+    if (!$form_state->getValue(['mailchimp', 'enable'])) {
+        return;
+    }
+
+    //validate groups
+    if (empty($form_state->getValue(['mailchimp', 'prop', 'groups']))) {
+        \Drupal::messenger()->addError(t('Please select at least 1 mailchimp list where the user will be subscribed to.'));
+        // $form_state->setError($form['mailchimp']['prop']['groups'], '');
+    }
+
+    //validate email component
+    if (empty($form_state->getValue(['mailchimp', 'prop', 'email_property']))) {
+        \Drupal::messenger()->addError(t('Please provide the main email component of this form.'));
+        // $form_state->setError($form['mailchimp']['prop']['email_property'], '');
+    }
+}
+
+/**
+ * Submission callback for the form, webform_configure_form.
+ */
+function iflc_mailchimp_submit($form, &$form_state)
+{
+    $node = &$form['#node']->webform['mailchimp']; //access the mailchimp node 
+    $mailchimpSettings = $form_state->getValue('mailchimp'); //Retrieve Mailchimp Settings from Form State
+
+    $node['enable'] = $mailchimpSettings['enable']; //Save the Enable/Disable Setting
+    $node['groups'] = $mailchimpSettings['prop']['groups']; //Save the Selected Groups
+    $node['email_property'] = $mailchimpSettings['prop']['email_property']; //Save the Email Component
+
+    //Save Merge Fields (if they exist)
+    if (isset($mailchimpSettings['prop']['merge_fields'])) {
+        foreach ($mailchimpSettings['prop']['merge_fields'] as $cid => $field) {
+            $node['merge_fields'][$cid] = $field;
+        }
+    }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ *
+ * Do not allow deletion of email_property component.
+ */
+function iflc_mailchimp_form_webform_component_delete_form_alter(&$form, &$form_state, $form_id)
+{
+    $node = $form_state->getBuildInfo()['args'][0]; //webform node
+    $cc_config = $node->webform['mailchimp']; //mailchimp configuration
+
+    // If Mailchimp is enabled, do not allow deletion of the email component.
+    if ($cc_config['enable']) {
+        $component = $form_state->getBuildInfo()['args'][1]; //component being deleted
+        if ($component['cid'] == $cc_config['email_property']) {
+            $form['description']['#markup'] = '<p>' . t('You cannot delete this email component since this form is integrated with Mailchimp. Disable Mailchimp or re-assign the email component for Mailchimp before deleting this component.') . '</p>';
+
+            //Disable the Delete Button
+            unset($form['actions']['submit']);
+            unset($form['confirm']);
+        }
+    }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ *
+ * Do not allow deletion of email_property component.
+ */
+function iflc_mailchimp_preprocess_webform_components_form(&$variables) {
+    $cc_config = $variables['form']['#node']->webform['mailchimp'];
+    if ($cc_config['enable']) {
+      foreach ($variables['rows'] as $i => $row) {
+        if (isset($row['data-cid']) && $cc_config['email_property'] == $row['data-cid']) {
+  
+          // Disable "Delete" link. We assume the 'Delete' link is
+          // the last column.
+          $last_column = end($row['data']);
+          // We verify whether we do have the 'Delete' column by checking for the
+          // 'webform-component-delete' class.
+          if (in_array('webform-component-delete', $last_column['class'])) {
+            $key = key($row['data']);
+          }
+          // We have to check manually where the delete column is.
+          else {
+            foreach ($row['data'] as $x => $column) {
+              if (isset($column['class']) && in_array('webform-component-delete', $column['class'])) {
+                $key = $x;
+              }
+            }
+          }
+  
+          $variables['rows'][$i]['data'][$key]['data'] = '<span title="' .
+            'Before deleting this component, disable Mailchimp ' .
+            'integration or re-assign another email ' .
+            'property for Mailchimp">Delete</span>';
+  
+          break;
+        }
+      }
+    }
+  }

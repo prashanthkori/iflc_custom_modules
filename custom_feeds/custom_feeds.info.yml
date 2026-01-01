@@ -1,0 +1,7 @@
+name: 'Custom Feeds'
+description: 'Modify feeds data before it gets saved.'
+package: Custom
+dependencies:
+  feeds: 'drupal:feeds'
+type: module
+core_version_requirement: ^8 || ^9 || ^10

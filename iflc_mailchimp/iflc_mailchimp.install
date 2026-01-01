@@ -1,0 +1,41 @@
+<?php
+
+/**
+ * Implements hook_install().
+ */
+function iflc_mailchimp_install() {
+  $schema['webform'] = [];
+  iflc_mailchimp_schema_alter($schema);
+  foreach ($schema['webform']['fields'] as $field => $spec) {
+    if (\Drupal::database()->schema()->fieldExists('webform', $field)) {
+      \Drupal::logger('system')->warning('Module install: Attempt to recreate field: "%field", when it already exists.', ['%field' => $field]);
+    }
+    else {
+      \Drupal::database()->schema()->addField('webform', $field, $spec);
+    }
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function iflc_mailchimp_uninstall() {
+  $schema['webform'] = [];
+  iflc_mailchimp_schema_alter($schema);
+  foreach ($schema['webform']['fields'] as $field => $specs) {
+    \Drupal::database()->schema()->dropField('webform', $field);
+  }
+}
+
+/**
+ * Implements hook_schema_alter().
+ */
+function iflc_mailchimp_schema_alter(&$schema) {
+  $schema['webform']['fields']['mailchimp'] = [
+    'description' => 'Configuration for mailchimp integration',
+    'type' => 'blob',
+    'not null' => TRUE,
+    'serialize' => TRUE,
+    'initial' => 'a:4:{s:6:"enable";i:0;s:14:"email_property";i:0;s:5:"lists";a:0:{}s:15:"addl_properties";a:0:{}}',
+  ];
+}

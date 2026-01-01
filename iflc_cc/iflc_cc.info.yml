@@ -1,0 +1,6 @@
+name: 'Constant Contact API'
+description: 'Integrates with the Constant Contact API.'
+type: module
+core_version_requirement: ^11 || ^10 || ^9 || ^8 
+package: Custom
+

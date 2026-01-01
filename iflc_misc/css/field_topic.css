@@ -1,0 +1,15 @@
+/* Updated for Drupal 10 field naming conventions */
+[data-drupal-selector="edit-field-topic"] {
+  -webkit-column-count: 6;
+  -moz-column-count: 6;
+  column-count: 6;
+  min-width: 905px;
+}
+
+/* Fallback for older field structure if needed */
+#edit-field-topic {
+  -webkit-column-count: 6;
+  -moz-column-count: 6;
+  column-count: 6;
+  min-width: 905px;
+}

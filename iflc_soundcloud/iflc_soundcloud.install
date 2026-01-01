@@ -1,0 +1,144 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the SoundCloud module.
+ */
+
+/**
+ * Implements hook_uninstall().
+ */
+function iflc_soundcloud_uninstall()
+{
+  // Delete configuration variables.
+  \Drupal::configFactory()->getEditable('iflc_soundcloud.settings')
+    ->delete();
+}
+
+/**
+ * Implements hook_schema().
+ */
+function iflc_soundcloud_schema()
+{
+  $schema['cache_soundcloud'] = [
+    'description' => 'Cache table for SoundCloud data.',
+    'fields' => [
+      'cid' => [
+        'type' => 'varchar_ascii',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Primary Key: Unique cache ID.',
+      ],
+      'data' => [
+        'type' => 'blob',
+        'not null' => FALSE,
+        'size' => 'big',
+        'description' => 'A collection of data to cache.',
+      ],
+      'expire' => [
+        'type' => 'int',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'A Unix timestamp indicating when the cache entry should expire, or 0 for never.',
+      ],
+      'created' => [
+        'type' => 'numeric',
+        'precision' => 14,
+        'scale' => 3,
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'A timestamp with millisecond precision indicating when the cache entry was created.',
+      ],
+      'serialized' => [
+        'type' => 'int',
+        'size' => 'small',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'A flag to indicate whether content is serialized (1) or not (0).',
+      ],
+      'tags' => [
+        'type' => 'text',
+        'not null' => FALSE,
+        'description' => 'Space-separated list of cache tags for this entry.',
+      ],
+      'checksum' => [
+        'type' => 'varchar_ascii',
+        'length' => 255,
+        'not null' => FALSE,
+        'description' => 'The tag invalidation checksum when this entry was saved.',
+      ],
+    ],
+    'indexes' => [
+      'expire' => ['expire'],
+      'created' => ['created'],
+    ],
+    'primary key' => ['cid'],
+  ];
+
+  return $schema;
+}
+
+/**
+ * Add caching table for SoundCloud.
+ */
+function iflc_soundcloud_update_7100()
+{
+  // This update is no longer needed as the schema is handled by hook_schema().
+  // Keeping for reference but will be automatically applied on install.
+}
+
+/**
+ * Migrate Drupal 7 variables to Drupal 10 configuration.
+ */
+function iflc_soundcloud_update_10001()
+{
+  // Get the old variable values.
+  $config = \Drupal::configFactory()->getEditable('iflc_soundcloud.settings');
+
+  // Only proceed if we haven't already migrated.
+  if ($config->isNew()) {
+    $database = \Drupal::database();
+
+    // Migrate variables if they exist in the database.
+    $variables = [
+      'soundcloud_access_token_production',
+      'soundcloud_access_token_dev',
+      'soundcloud_client_id',
+      'soundcloud_client_secret',
+      'soundcloud_client_token_refreshed',
+      'soundcloud_mode',
+    ];
+
+    foreach ($variables as $variable) {
+      $value = $database->select('variable', 'v')
+        ->fields('v', ['value'])
+        ->condition('name', $variable)
+        ->execute()
+        ->fetchField();
+
+      if ($value !== FALSE) {
+        $config->set($variable, unserialize($value));
+      }
+    }
+
+    $config->save();
+
+    // Clean up old variables.
+    foreach ($variables as $variable) {
+      $database->delete('variable')
+        ->condition('name', $variable)
+        ->execute();
+    }
+  }
+}
+
+/**
+ * Remove libraries integration as it's now handled by Composer.
+ */
+function iflc_soundcloud_update_10002()
+{
+  // The php-soundcloud library is now managed via Composer instead of 
+  // the Libraries API. No action needed here - just documentation.
+  return t('The SoundCloud library is now managed via Composer. Make sure to run "composer require njasm/soundcloud" in your project root.');
+}

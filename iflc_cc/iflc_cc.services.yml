@@ -1,0 +1,5 @@
+services:
+  iflc_cc.constant_contact:
+    class: 'Drupal\iflc_cc\Service\ConstantContactService'
+    arguments: ['@logger.factory', '@config.factory']
+

@@ -1,0 +1,5 @@
+name = Constant Contact API integration with Webforms
+description = Integrates webforms with Constant Contact.
+dependencies[] = iflc_cc
+package = Custom
+core = 7.x

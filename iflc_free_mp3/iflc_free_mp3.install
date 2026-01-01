@@ -1,0 +1,21 @@
+<?php
+
+function iflc_free_mp3_install() {
+  // @FIXME
+// // @FIXME
+// // This looks like another module's variable. You'll need to rewrite this call
+// // to ensure that it uses the correct configuration object.
+// if(variable_get('iflc_free_mp3', '') == '') {
+//     variable_set('iflc_free_mp3', []);
+//   }
+
+}
+
+function iflc_free_mp3_uninstall() {
+  // @FIXME
+// // @FIXME
+// // This looks like another module's variable. You'll need to rewrite this call
+// // to ensure that it uses the correct configuration object.
+// variable_del('iflc_free_mp3');
+
+}

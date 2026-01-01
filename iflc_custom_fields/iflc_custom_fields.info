@@ -1,0 +1,7 @@
+name = IFLC Custom Fields
+description = Creates reusable fields
+package = Custom
+core = 7.x
+files[] = iflc_custom_fields.install
+files[] = iflc_custom_fields.module
+dependencies[] = field

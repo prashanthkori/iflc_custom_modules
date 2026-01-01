@@ -1,0 +1,142 @@
+<?php
+
+/**
+ * Implementation of hook_field_widget_info().
+ */
+function custom_bible_field_field_widget_info() {
+  return array(
+    'bible_field_textfields' => array(
+      'label' => t('Bible field textfields'),
+      'field types' => array('bible_field'),
+    ),
+  );
+}
+
+/**
+ * Implements hook_field_widget_form().
+ */
+function custom_bible_field_field_widget_form(&$form, &$form_state, $field, $instance, $langcode, $items, $delta, $element) {
+  $value = isset($items[$delta]) ? $items[$delta] : array();
+
+  if ('bible_field_textfields' == $instance['widget']['type']) {
+    $wrapper_id = \Drupal\Component\Utility\Html::getId($instance['field_name'] . '-' . $langcode . '-' . $delta . '-wrapper');
+    $element += array(
+     '#type' => 'container',
+     '#title' => t('Bible Passage'),
+     '#tree' => TRUE,
+     '#attributes' => array('class' => array('biblefield-field-wrapper')),
+     '#attached' => array(
+       'css' => array(drupal_get_path('module', 'bible_field') . '/bible_field.css'),
+     ),
+     '#prefix' => '<div id="' . $wrapper_id . '">',
+     '#suffix' => '</div>',
+    );
+
+    // Set the bible ID as ESV (which has the Bible ID 1)
+    // @todo set default bible ID through the field form.
+    $bible_id = 1;
+    $element['bible_id'] = array('#type' => 'value', '#value' => $bible_id);
+
+    $book_load_vars = array();
+    $book_load_vars['bibles'] = array(
+      '1' => array(
+        'bible_id' => $bible_id,
+      ),
+    );
+    $book_load_opts = array(
+      'display bible headers' => FALSE,
+      'display section headers' => TRUE,
+      'filter by' => array('bible'),
+    );
+
+    // Clean up $value.
+    $subfields = array('book_id', 'chapter_start', 'verse_start', 'chapter_end', 'verse_end');
+    foreach ($subfields as $subfield) {
+      if (isset($value[$subfield]) && $value[$subfield]) {
+        $value[$subfield] = \Drupal\Component\Utility\Html::escape($value[$subfield]);
+      }
+      else {
+        $value[$subfield] = '';
+      }
+    }
+
+    $element['book_id'] = array(
+      '#type' => 'select',
+      '#default_value' => $value['book_id'],
+      '#options' => array_merge(array(0 => t('Book')), bible_field_book_options($book_load_vars, $book_load_opts)),
+      '#attributes' => array('class' => array('biblefield-book-input', 'biblefield-select')),
+      '#weight' => 2,
+      '#tree' => TRUE,
+    );
+    $element['from'] = array(
+      '#markup' => '<div class="form-item">&nbsp;from&nbsp;</div>',
+      '#weight' => 3,
+    );
+    $element['chapter_start'] = array(
+      '#type' => 'textfield',
+      '#size' => 3,
+      '#default_value' => $value['chapter_start'],
+      '#attributes' => array('class' => array('biblefield-chapter-start-input')),
+      '#weight' => 4,
+      '#tree' => TRUE,
+      '#suffix' => ': ',
+    );
+    $element['verse_start'] = array(
+      '#type' => 'textfield',
+      '#size' => 3,
+      '#default_value' => $value['verse_start'],
+      '#attributes' => array('class' => array('biblefield-verse-start-input')),
+      '#weight' => 5,
+      '#tree' => TRUE,
+    );
+    $element['to'] = array(
+      '#markup' => '<div class="form-item">&nbsp;to&nbsp;</div>',
+      '#weight' => 6,
+    );
+    $element['chapter_end'] = array(
+      '#type' => 'textfield',
+      '#size' => 3,
+      '#default_value' => $value['chapter_end'],
+      '#attributes' => array('class' => array('biblefield-chapter-end-input')),
+      '#weight' => 7,
+      '#tree' => TRUE,
+      '#suffix' => ': ',
+    );
+    $element['verse_end'] = array(
+      '#type' => 'textfield',
+      '#size' => 3,
+      '#default_value' => $value['verse_end'],
+      '#attributes' => array('class' => array('biblefield-verse-end-input')),
+      '#weight' => 8,
+      '#tree' => TRUE,
+    );
+  }
+
+  return $element;
+}
+
+/**
+ * Implements hook_field_prepare_view().
+ *
+ * Hijack hook_field_prepare_view of bible_field's field. bible_field does not
+ * implement this hook so we can define it ourselves.
+ */
+function bible_field_field_prepare_view($entity_type, $entities, $field, $instances, $langcode, &$items) {
+  if ('bible_field' == $field['type']) {
+    foreach ($items as $key => $item) {
+      if (empty($item) && 'audio' == $entities[$key]->type) {
+        $items[$key][0] = [
+          'book_id' => '0',
+          'book_label' => 'n/a',
+          'book_name' => 'n/a',
+          'chapter_end' => 0,
+          'chapter_start' => 0,
+          'reference_end_weight' => 0,
+          'reference_start_weight' => 0,
+          'verse_end' => 0,
+          'verse_start' => 0,
+        ];
+      }
+    }
+  }
+}

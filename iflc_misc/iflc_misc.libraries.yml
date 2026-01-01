@@ -1,0 +1,14 @@
+ckeditor:
+  css:
+    theme:
+      css/ckeditor.css: {}
+
+field_topic:
+  css:
+    theme:
+      css/field_topic.css: {}
+
+iflc_link_widget:
+  css:
+    theme:
+      css/iflc_link_widget.css: {}

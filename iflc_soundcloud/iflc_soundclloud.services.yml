@@ -1,0 +1,5 @@
+services:
+  cache.soundcloud:
+    class: Drupal\Core\Cache\CacheBackendInterface
+    factory: ["@cache_factory", "get"]
+    arguments: ["soundcloud"]

@@ -1,0 +1,127 @@
+<?php
+/**
+ * @file
+ * Custom functionality to provide banners on the front page.
+ */
+
+/**
+ * Implements hook_help().
+ */
+function front_banners_help($path, $arg)
+{
+  switch($path) {
+    case 'admin/help#banners': {
+      $ret_val = '<h3>' . t('About') . '</h3>';
+      $ret_val .= '<p>' . t('Add, Modify, Delete Banners that go on the front page.') . '</p>';
+
+      return $ret_val;
+      break;
+    }
+  }
+}
+
+function front_banners_preprocess_views_view_list(&$variables) {
+  if ('frontpage_banners' == $variables['view']->name) {
+    $data_options = 'pause_on_hover:true;' .
+      'navigation_arrows:false;' .
+      'bullets:true;' .
+      'slide_number:false;' .
+      'resume_on_mouseout:true;';
+
+    $variables['list_type_prefix'] = '<ul class="frontpage-banners" data-orbit data-options="' . $data_options . '">';
+  }
+}
+
+function front_banners_preprocess_views_view_fields(&$variables) {
+  if ('frontpage_banners' == $variables['view']->name) {
+    $banner = $variables['row']->field_frontpage_banner_banner[0]['raw'];
+    $variables['background_image'] = file_create_url(\Drupal\Component\Utility\Html::escape($banner['uri']));
+
+    if (!empty($variables['row']->field_frontpage_banner_link)) {
+      $variables['link'] = $variables['row']->field_frontpage_banner_link[0]['rendered']['#markup'];
+    }
+
+    foreach (array('frontpage_banner_top', 'frontpage_banner_middle', 'frontpage_banner_bottom') as $field) {
+      if (isset($variables['fields'][$field])) {
+        $field_name = 'field_' . $field;
+        $field_content = \Drupal\Component\Utility\Xss::filter($variables['row']->{$field_name}[0]['raw']['value']);
+        $variables['fields'][$field]->content = $field_content;
+      }
+    }
+  }
+}
+
+/**
+ * Implement hook_views_api().
+ */
+function front_banners_views_api() {
+  return array(
+    'api' => 3,
+    'path' => drupal_get_path('module', 'front_banners') .'/views',
+    'template path' => drupal_get_path('module', 'front_banners') .'/views/theme',
+  );
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function front_banners_form_front_banner_node_form_alter(&$form, \Drupal\Core\Form\FormStateInterface &$form_state, $form_id) {
+  $form['author']['date']['#title'] = t('Enable on');
+
+  $form['options']['field_disable'] = $form['field_disable'];
+  unset($form['field_disable']);
+
+  // Disable these options. Banners are always unpublished and we never use
+  // the "promote to front page" feature.
+  $form['options']['status'] = $form['options']['promote'] = array(
+    '#type' => 'value',
+    '#value' => 0,
+  );
+
+  $form['options']['sticky']['#title'] = t('Sticky');
+
+  $form['#validate'][] = '_validate_disable_on_date';
+}
+
+/**
+ * Validation callback for front_banner_node_form.
+ */
+function _validate_disable_on_date($form, &$form_state) {
+  if ($form_state['values']['field_disable'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['value'] <= $form_state['values']['date']) {
+    form_set_error('field_disable', t('The <a href="#active-vertical-tab">disabled-on date</a> under "Authoring Information" must be later than the enabled-on date.'));
+  }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function front_banners_form_views_exposed_form_alter(&$form, \Drupal\Core\Form\FormStateInterface &$form_state, $form_id) {
+#	dpm($form_state->get('view')->id());
+  if ('frontpage_banners' == $form_state->get('view')->id() && 'admin' == $form_stateget('view')->current_display) {
+    // Hide 2nd date filter since it would have the same value as the 1st date filter.
+    $form['#info']['filter-date_filter_2']['label'] = '';
+    $form['date_filter_2']['value']['#access'] = FALSE;
+    $form['#validate'][] = '_set_disabled_on_date_filter';
+  }
+}
+
+/**
+ * Validation callback of the exposed form of frontpage_banners.
+ */
+function _set_disabled_on_date_filter($form, &$form_state) {
+  if (isset($form_state['values']['date_filter']['value'])) {
+    // @todo do not set form_state['values']
+    $form_state['values']['date_filter_2']['value'] = $form_state['values']['date_filter']['value'];
+  }
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ */
+function front_banners_module_implements_alter(&$implementations, $hook) {
+  if ('form_alter' == $hook && isset($implementations['front_banners'])) {
+    $group = $implementations['front_banners'];
+    unset($implementations['front_banners']);
+    $implementations['front_banners'] = $group;
+  }
+}

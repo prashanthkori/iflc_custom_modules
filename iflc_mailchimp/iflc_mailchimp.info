@@ -1,0 +1,6 @@
+name = IFLC Mailchimp
+description = Lists Mailchimp Groups to subscribe to upon successfully submitting a signup form.
+dependencies[] = mailchimp
+dependencies[] = webform
+package = Custom
+core = 7.x

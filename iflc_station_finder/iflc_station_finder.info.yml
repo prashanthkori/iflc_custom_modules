@@ -1,0 +1,7 @@
+name: 'IFLC Station Finder'
+description: 'Contains all code necessary for the station finder feature.'
+package: Custom
+dependencies:
+  iflc_misc: 'iflc_misc:iflc_misc'
+type: module
+core_version_requirement: ^8 || ^9 || ^10

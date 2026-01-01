@@ -1,0 +1,8 @@
+name = IFLC Employment
+description = Creates the IFLC Employment content type and displays them as a view.
+package = Custom
+core = 7.x
+files[] = iflc_employment.install
+files[] = iflc_employment.module
+dependencies[] = iflc_custom_fields
+dependencies[] = views

@@ -1,0 +1,4 @@
+name = IFLC Insights Magazine
+description = Allow for us to update the front page block and magazine page by editting the Issuu ID.
+package = Custom
+core = 7.x

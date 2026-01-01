@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bible
+id: bible_delete_action
+label: 'Delete bibles'
+type: bible
+plugin: entity:delete_action:bible
+configuration: {  }

@@ -1,0 +1,6 @@
+soundcloud_access_token_production: ""
+soundcloud_access_token_dev: ""
+soundcloud_client_id: ""
+soundcloud_client_secret: ""
+soundcloud_client_token_refreshed: ""
+soundcloud_mode: "production"

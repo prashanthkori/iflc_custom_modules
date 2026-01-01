@@ -1,0 +1,5 @@
+name = Front Page Banners
+description = Banners that belong on the front page.
+core = 7.x
+package = Custom
+dependencies[] = views

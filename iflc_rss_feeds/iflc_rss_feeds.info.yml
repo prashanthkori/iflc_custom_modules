@@ -1,0 +1,12 @@
+name: 'IFLC RSS Feeds'
+description: 'Implements different alterations to our RSS feeds that we cannot configure through Views UI.'
+package: Custom
+dependencies:
+  views: 'drupal:views'
+  iflc_misc: 'iflc_misc:iflc_misc'
+  iflc_broadcasts: 'iflc_broadcasts:iflc_broadcasts'
+  iflc_resource_library: 'iflc_resource_library:iflc_resource_library'
+  iflc_soundcloud: 'iflc_soundcloud:iflc_soundcloud'
+  iflc_soundcloud_helper: 'iflc_soundcloud_helper:iflc_soundcloud_helper'
+core_version_requirement: ^8 || ^9 || ^10
+type: module

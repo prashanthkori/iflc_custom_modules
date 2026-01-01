@@ -1,0 +1,445 @@
+<?php
+
+/**
+ * @FIXME
+ * hook_menu_alter() is gone in Drupal 8. You will have to port its
+ * functionality manually. The are several mechanisms for this:
+ *
+ * To alter routes, you must implement a route subscriber class. An empty one
+ * has been generated for you in src/Routing/RouteSubscriber.php.
+ *
+ * To alter menu link definitions, see hook_menu_links_discovered_alter(). An
+ * empty implementation has been created at the end of this file.
+ *
+ * To alter local task definitions, see hook_menu_local_tasks_alter(). An
+ * empty implementation has been created for you at the end of this file.
+ *
+ * To alter local actions, see hook_menu_local_actions_alter(). An
+ * empty implementation has been created for you at the end of this file.
+ *
+ * Contextual links are altered during rendering only. See
+ * hook_contextual_links_view_alter(). An empty implementation has been
+ * created for you at the end of this file.
+ *
+ * @see https://www.drupal.org/node/2118147#alter
+ * @see https://api.drupal.org/api/drupal/core%21lib%21Drupal%21Core%21Menu%21menu.api.php/function/hook_menu_links_discovered_alter/8
+ * @see https://api.drupal.org/api/drupal/core%21lib%21Drupal%21Core%21Menu%21menu.api.php/function/hook_menu_local_tasks_alter/8
+ * @see https://api.drupal.org/api/drupal/core%21lib%21Drupal%21Core%21Menu%21menu.api.php/function/hook_menu_local_actions_alter/8
+ * @see https://api.drupal.org/api/drupal/core%21modules%21contextual%21contextual.api.php/function/hook_contextual_links_view_alter/8
+ */
+
+function custom_feeds_menu_alter(&$items) {
+  // Place these menu items in 'Management' menu instead of the default
+  // 'Navigation' menu so that it will be more accessible.
+  $items['import']['menu_name'] = 'management';
+  $items['import']['weight'] =  $items['admin/content']['weight'] - 0.5;
+}
+
+/**
+ * Implement hook_feeds_after_parse().
+ *
+ * Calculates on-air dates based on start-date, end-date and exception-dates.
+ */
+function custom_feeds_feeds_after_parse(FeedsSource $source, FeedsParserResult $result) {
+  if (in_array($source->importer->id, array('conversations_with_chuck', 'videos_import','paws_tales_import', 'lifetrac_import', 'omm_import'))) {
+    if (!empty($result->items) && isset($result->items[0]['published-date'])) {
+      foreach ($result->items as $key => $item) {
+        $result->items[$key]['published-date'] = new FeedsDateTimeElement($item['published-date'], NULL, new DateTimeZone('America/Vancouver'));
+      }
+    }
+  }
+  elseif ('daily_broadcasts_import' == $source->importer->id) {
+    foreach ($result->items as $key => $item) {
+      if (isset($item['start-date'])) {
+        $current_date = new DateTime($item['start-date'], new DateTimeZone('America/Vancouver'));
+        $end_date = new DateTime($item['end-date'], new DateTimeZone('America/Vancouver'));
+        $exception_dates = explode(';', $item['exception-dates']);
+
+        $start_dates = array($current_date->format('M j, Y e'));
+        $end_dates = array($current_date->format('M j, Y e'));
+        $end_date_index = 0;
+        $set_start_date = FALSE;
+
+        if ($current_date != $end_date) {
+          do {
+            $current_date->modify('+1 day');
+            $day = $current_date->format('w');
+            $formatted_date = $current_date->format('M j, Y');
+            // If it's not the weekend and it's not an exception date
+            if (!in_array($day, array(0, 6)) && !in_array($formatted_date, $exception_dates)) {
+              $end_dates[$end_date_index] = $current_date->format('M j, Y e');
+              if ($set_start_date) {
+                $start_dates[] = $current_date->format('M j, Y e');
+                $set_start_date = FALSE;
+              }
+            }
+            else {
+              $end_date_index++;
+              $set_start_date = TRUE;
+            }
+          } while ($current_date < $end_date);
+        }
+        $result->items[$key]['start-date'] = $start_dates;
+        $result->items[$key]['end-date'] = $end_dates;
+        $result->items[$key]['post-date'] = new FeedsDateTimeElement($item['start-date'], NULL, new DateTimeZone('America/Vancouver'));
+      }
+    }
+  }
+
+  $log = array();
+  // For topics
+  if (isset($result->items[0]['topics'])) {
+    foreach ($result->items as $key => $item) {
+      $final_topics = custom_feeds_explode_topics($item['topics']);
+      $result->items[$key]['topics'] = $final_topics;
+
+      // This is most likely a bulk creation / update process and not an import
+      // from the old site.
+      if (isset($result->items[$key]['nid'])) {
+        $log[] = $result->items[$key]['nid'] . ', "' . $item['topics'] . '" => "' . implode(', ', $final_topics) . '"';
+      }
+    }
+
+    if (!empty($log)) {
+      \Drupal::logger('feeds')->notice('Final topics: <br />' . implode('<br />', $log), []);
+    }
+  }
+}
+
+function custom_feeds_explode_topics($topics) {
+  $topic_list = array(
+    'abuse' => 'Abuse',
+    'aging' => 'Aging',
+    'anger' => 'Anger',
+    'anxiety' => 'Anxiety',
+    'bible' => 'Bible',
+    'bible characters' => 'Bible Characters',
+    'career' => 'Career',
+    'christian living' => 'Christian Living',
+    'christmas' => 'Christmas',
+    'church' => 'Church',
+    'church history' => 'Church History',
+    'conflict resolution' => 'Conflict Resolution',
+    'culture' => 'Culture',
+    'death' => 'Death',
+    'deeper walk' => 'Deeper Walk',
+    'depression' => 'Depression',
+    'discipleship' => 'Discipleship',
+    'divorce' => 'Divorce',
+    'easter' => 'Easter',
+    'encouragement' => 'Encouragement',
+    'end times' => 'End Times',
+    'evangelism' => 'Evangelism',
+    'failure' => 'Failure',
+    'family' => 'Family',
+    'fear' => 'Fear',
+    'forgiveness' => 'Forgiveness',
+    'friendship' => 'Friendship',
+    'fruit of the spirit' => 'Fruit of the Spirit',
+    'god' => 'God',
+    "god's will" => "God's Will",
+    'grace' => 'Grace',
+    'grandparenting' => 'Grandparenting',
+    'grief' => 'Grief',
+    'guilt' => 'Guilt',
+    'healing' => 'Healing',
+    'holy spirit' => 'Holy Spirit',
+    'how to know god' => 'How to Know God',
+    'humour' => 'Humour',
+    'israel' => 'Israel',
+    'jesus' => 'Jesus',
+    'leadership' => 'Leadership',
+    'loneliness' => 'Loneliness',
+    'love' => 'Love',
+    'marital conflict' => 'Marital Conflict',
+    'marriage' => 'Marriage',
+    'men' => 'Men',
+    'ministry' => 'Ministry',
+    'money' => 'Money',
+    'new testament' => 'New Testament',
+    'old testament' => 'Old Testament',
+    'parenting' => 'Parenting',
+    'pastors' => 'Pastors',
+    'prayer' => 'Prayer',
+    'purity' => 'Purity',
+    'relationships' => 'Relationships',
+    'self-esteem' => 'Self-Esteem',
+    'sin' => 'Sin',
+    'special needs' => 'Special Needs',
+    'spiritual abuse' => 'Spiritual Abuse',
+    'spiritual warfare' => 'Spiritual Warfare',
+    'stewardship' => 'Stewardship',
+    'suffering' => 'Suffering',
+    'theology' => 'Theology',
+    'tough stuff' => 'Tough Stuff',
+    'women' => 'Women',
+    'worry' => 'Worry',
+    'worship' => 'Worship',
+  );
+
+  $final_topics = array();
+  $topics = explode(',', $topics);
+  foreach ($topics as $topic) {
+    $topic = trim(strtolower($topic));
+    if (isset($topic_list[$topic])) {
+      $final_topics[] = $topic_list[$topic];
+    }
+  }
+
+  return $final_topics;
+}
+
+function custom_feeds_feeds_processor_targets_alter(&$targets, $entity_type, $bundle_name) {
+  if ($entity_type == 'node') {
+    $targets['scripture']['name'] = t('Bible Scriptures');
+    $targets['scripture']['callback'] = 'custom_feeds_scriptures_set_target';
+
+    $targets['path_alias']['optional_unique'] = TRUE;
+    $targets['path_alias']['unique_callbacks'] = ['custom_feeds_map_path_alias_nid'];
+  }
+}
+
+/**
+ * Unique callback for path_alias.
+ *
+ * @return int|null
+ *  The existing entity id, or NULL if no existing entity is found.
+ *
+ * See my_module_mapper_unique in feeds.api.php
+ */
+function custom_feeds_map_path_alias_nid(FeedsSource $source, $entity_type, $bundle, $target, array $values) {
+  $result = \Drupal::database()->query('SELECT u.source FROM {url_alias} u WHERE u.alias = :alias', [':alias' => $values[0]]);
+  if ($record = $result->fetchAssoc()) {
+    $source = explode('/', $record['source']);
+    // We are only expecting node paths (node/%)
+    if ($source[0] == 'node' && is_numeric($source[1]) && !isset($source[2])) {
+      return $source[1];
+    }
+  }
+}
+
+function custom_feeds_scriptures_set_target($source, $entity, $target, $value, $mapping) {
+
+    $books = [
+         1 => 'genesis',           2 => 'exodus',            3 => 'leviticus',
+         4 => 'numbers',           5 => 'deuteronomy',       6 => 'joshua',
+         7 => 'judges',            8 => 'ruth',              9 => '1 samuel',
+        10 => '2 samuel',        11 => '1 kings',         12 => '2 kings',
+        13 => '1 chronicles',    14 => '2 chronicles',    15 => 'ezra',
+        16 => 'nehemiah',        17 => 'esther',          18 => 'job',
+        19 => 'psalm',           20 => 'proverbs',        21 => 'ecclesiastes',
+        22 => 'song_of_solomon', 23 => 'isaiah',          24 => 'jeremiah',
+        25 => 'lamentations',    26 => 'ezekiel',         27 => 'daniel',
+        28 => 'hosea',           29 => 'joel',            30 => 'amos',
+        31 => 'obadiah',         32 => 'jonah',           33 => 'micah',
+        34 => 'nahum',           35 => 'habakkuk',        36 => 'zephaniah',
+        37 => 'haggai',          38 => 'zechariah',       39 => 'malachi',
+        40 => 'matthew',         41 => 'mark',            42 => 'luke',
+        43 => 'john',            44 => 'acts',            45 => 'romans',
+        46 => '1 corinthians',   47 => '2 corinthians',   48 => 'galatians',
+        49 => 'ephesians',       50 => 'philippians',     51 => 'colossians',
+        52 => '1 thessalonians', 53 => '2 thessalonians', 54 => '1 timothy',
+        55 => '2 timothy',       56 => 'titus',           57 => 'philemon',
+        58 => 'hebrews',         59 => 'james',           60 => '1 peter',
+        61 => '2 peter',         62 => '1 john',          63 => '2 john',
+        64 => '3 john',          65 => 'jude',            66 => 'revelation'
+    ];
+
+    unset($entity->{'field_'.$target}[$entity->language]);
+
+
+    if (is_array($value)) {
+      $value = implode(';', $value);
+    }
+
+    if (empty($value) || $value == 'Selected Scriptures' || $value == 'Selected Scripture' || $value == 'NULL') {
+      return;
+    }
+
+    $value = str_replace('–', '-', $value);
+    $value = str_replace('Psalms', 'Psalm', $value);
+    $value = str_replace('Song of Solomon', 'Song_of_Solomon', $value);
+
+    $scripture = parseScripture($value);
+
+
+    $entity->{'field_'.$target}[$entity->language] = array();
+
+    foreach($scripture as $book => $passages) {
+        foreach($passages as $passage) {
+
+            $book_key = array_keys($books, strtolower($book))[0];
+            if($book_key <= 39) {
+                $book_id = $book_key + 27;
+            } else {
+                $book_id = $book_key - 39;
+            }
+
+            $ref_start = $book_key * 10;
+            $ref_end = $ref_start;
+            $ref_start .= str_pad($passage['chapter_start'], 2, '0',STR_PAD_LEFT);
+            $ref_start .= str_pad($passage['verse_start'], 3, '0',STR_PAD_LEFT);
+            $ref_end .= str_pad($passage['chapter_end'], 2, '0',STR_PAD_LEFT);
+            $ref_end .= str_pad($passage['verse_end'], 3, '0',STR_PAD_LEFT);
+
+            $ref_start = ltrim($ref_start, '0');
+            $ref_end = ltrim($ref_end, '0');
+
+            $entity->{'field_'.$target}[$entity->language][] = [
+                'book_id' => $book_id,
+                'chapter_start' => intval($passage['chapter_start']),
+                'chapter_end' => intval($passage['chapter_end']),
+                'verse_start' => intval($passage['verse_start']),
+                'verse_end' => intval($passage['verse_end']),
+                'reference_start_weight' => $ref_start,
+                'reference_end_weight' => $ref_end,
+            ];
+        }
+    }
+}
+
+function parseScripture($value)
+{
+    $scripture = [];
+    $separatedByBooks = explode('|', $value);
+
+    foreach ($separatedByBooks as $full) {
+        if ($full != '') {
+            $full = trim($full);
+
+            $book_chapter_array = getBookChapterArray($full);
+            $book = $book_chapter_array[0];
+            $chapters = $book_chapter_array[1];
+
+            if ($chapters == null) {
+                $scripture[$book][] = [
+                    'chapter_start' => 0,
+                    'verse_start' => 0,
+                    'chapter_end' => 0,
+                    'verse_end' => 0,
+                ];
+                continue;
+            }
+
+            $separatedByChapters = explode(';', $chapters);
+
+            foreach ($separatedByChapters as $chapter) {
+                $chapter = trim($chapter);
+
+                if (!strpos($chapter, ':')) {
+                    if (strpos($chapter, '-')) {
+                        $ch = explode('-', $chapter);
+                        $scripture[$book][] = [
+                            'chapter_start' => trim($ch[0]),
+                            'verse_start' => 0,
+                            'chapter_end' => trim($ch[1]),
+                            'verse_end' => 0,
+                        ];
+                    } else {
+                        $scripture[$book][] = [
+                            'chapter_start' => $chapter,
+                            'verse_start' => 0,
+                            'chapter_end' => 0,
+                            'verse_end' => 0,
+                        ];
+                    }
+                    continue;
+                }
+
+                $ch = explode(':', $chapter);
+
+                if (count($ch) > 2) {
+                    $chapterRange = explode('-', implode(':', $ch));
+                    $start = explode(':', $chapterRange[0]);
+                    $end = explode(':', $chapterRange[1]);
+                    $scripture[$book][] = [
+                        'chapter_start' => trim($start[0]),
+                        'verse_start' => trim($start[1]),
+                        'chapter_end' => trim($end[0]),
+                        'verse_end' => trim($end[1]),
+                    ];
+                    continue;
+                }
+
+                if (!strpos($ch[1], ',') && !strpos($ch[1], '-')) {
+                    $scripture[$book][] = [
+                            'chapter_start' => trim($ch[0]),
+                            'verse_start' => trim($ch[1]),
+                            'chapter_end' => trim($ch[0]),
+                            'verse_end' => trim($ch[1]),
+                        ];
+                    continue;
+                }
+
+                $separatedByVerses = explode(',', $ch[1]);
+
+                foreach ($separatedByVerses as $verses) {
+                    $passage = explode('-', $verses);
+                    $scripture[$book][] = [
+                        'chapter_start' => trim($ch[0]),
+                        'verse_start' => trim($passage[0]),
+                        'chapter_end' => trim($ch[0]),
+                        'verse_end' => isset($passage[1]) ? trim($passage[1]) : trim($passage[0]),
+                    ];
+                }
+            }
+        }
+    }
+
+    return $scripture;
+}
+
+function getBookChapterArray($full)
+{
+    $arr = explode(' ', $full);
+
+    if (is_numeric($arr[0])) {
+        $arr[0] = $arr[0] . ' ' . $arr[1];
+        $arr[1] = '';
+    } else {
+        $arr[1] = !isset($arr[1]) ? null : $arr[1];
+    }
+
+    $limit = count($arr);
+
+    for ($i=2; $i<=$limit; $i++) {
+        if (isset($arr[$i])) {
+            $arr[1] .= $arr[$i];
+            unset($arr[$i]);
+        }
+    }
+    return $arr;
+}
+
+/**
+ * Implements hook_ctools_plugin_api().
+ *
+ * Implement this so that our hooks_feeds_importer_default() implementation
+ * will be found.
+ */
+function custom_feeds_ctools_plugin_api($module = '', $api = '') {
+  if ($module == 'feeds' && $api == 'feeds_importer_default') {
+    // The current API version is 1.
+    return array('version' => 1);
+  }
+}
+
+/**
+ * Implements hook_menu_links_discovered_alter().
+ */
+function custom_feeds_menu_links_discovered_alter(array &$links) {}
+
+/**
+ * Implements hook_menu_local_tasks_alter().
+ */
+function custom_feeds_menu_local_tasks_alter(array &$data, $route_name) {}
+
+/**
+ * Implements hook_menu_local_actions_alter().
+ */
+function custom_feeds_menu_local_actions_alter(array &$local_actions) {}
+
+/**
+ * Implements hook_contextual_links_view_alter().
+ */
+function custom_feeds_contextual_links_view_alter(array &$element, array $items) {}

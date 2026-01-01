@@ -1,0 +1,8 @@
+name: "IFLC Joyride Tour"
+type: module
+description: "Adds identifiers to block elements on the front page targeted by an introduction tour."
+package: Custom
+core_version_requirement: ^9 || ^10
+# If your module has dependencies, list them here. For example:
+# dependencies:
+#   - drupal:block

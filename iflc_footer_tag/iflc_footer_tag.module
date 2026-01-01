@@ -1,0 +1,109 @@
+<?php
+
+/**
+ * Implements hook_preprocess_node()
+ */
+function iflc_footer_tag_preprocess_node(&$variables) {
+  if ('full' != $variables['view_mode']) {
+    return;
+  }
+
+  // Audio resources can have a custom footer tag depending on the series.
+  $node_wrapper = entity_metadata_wrapper('node', $variables['node']);
+  if ('audio' == $node_wrapper->getBundle() && $node_wrapper->field_broadcast_series->value()) {
+    if ($tag = $node_wrapper->field_broadcast_series->field_footer_tag->value()) {
+      $sentence = $tag;
+    }
+  }
+
+  if (!isset($sentence)) {
+    // @todo put "sign up..." sentence's final content in the backend.
+    switch ($variables['type']) {
+      case 'audio':
+        // @FIXME
+// url() expects a route name or an external URI.
+// $signup_info = [
+//           '@url' => url('sign-up/emailcast', [
+//             'alias' => TRUE
+//           ]),
+//           '@resource' => t('daily broadcast'),
+//         ];
+
+        break;
+      case 'daily_devotional':
+        // @FIXME
+// url() expects a route name or an external URI.
+// $signup_info = [
+//           '@url' => url('sign-up/devotional', [
+//             'alias' => TRUE
+//           ]),
+//           '@resource' => t('daily devotional'),
+//         ];
+
+        break;
+      case 'article':
+        $node_wrapper = entity_metadata_wrapper('node', $variables['node']);
+        $article_types = array(DEVOTIONAL_TID, MAGAZINE_TID, EAPPEAL_TID);
+        $article_type = _is_of_article_type($node_wrapper, $article_types);
+        switch ($article_type) {
+          case MAGAZINE_TID:
+            // @FIXME
+// url() expects a route name or an external URI.
+// $signup_info = [
+//               '@url' => url('sign-up/magazine', [
+//                 'alias' => TRUE
+//               ]),
+//               '@resource' => t('monthly magazine'),
+//             ];
+
+            break;
+          case EAPPEAL_TID:
+            // @FIXME
+// url() expects a route name or an external URI.
+// $signup_info = [
+//               '@url' => url('sign-up/letter', [
+//                 'alias' => TRUE
+//               ]),
+//               '@resource' => t('monthly ministry letter'),
+//             ];
+
+            break;
+          default:
+            $signup_info = FALSE;
+        }
+        break;
+      case 'video':
+        // @FIXME
+// url() expects a route name or an external URI.
+// $signup_info = [
+//           '@url' => url('sign-up/enews', ['alias' => TRUE]),
+//           '@resource' => t('monthly updates'),
+//         ];
+
+        break;
+      default:
+        $signup_info = FALSE;
+    }
+
+    if ($signup_info) {
+      $sentence = t('Subscribe to our <a href="@url">@resource</a>', $signup_info);
+    }
+  }
+
+
+  if (isset($sentence)) {
+    if (isset($variables['elements']['#groups']['group_footer'])) {
+      $weight = $variables['elements']['#groups']['group_footer']->weight;
+      $weight -= 0.5;
+    }
+    else {
+      $weight = 99999;
+    }
+
+    $variables['content']['footer_tag'] = array(
+      '#markup' => '<span class="content-box--content--footer-tag">' .
+        $sentence . '</span>',
+      '#weight' => $weight,
+    );
+  }
+}

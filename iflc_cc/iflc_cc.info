@@ -1,0 +1,4 @@
+name = Constant Contact API
+description = Integrates with the Constant Contact API.
+package = Custom
+core = 7.x

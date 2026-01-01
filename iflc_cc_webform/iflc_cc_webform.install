@@ -1,0 +1,43 @@
+<?php
+
+/**
+ * Implements hook_install().
+ */
+function iflc_cc_webform_install() {
+  $schema['webform'] = []; // Define the schema for the webform table.
+  iflc_cc_webform_schema_alter($schema); // Alter the schema to add the fields.
+  // Loop through the fields and add them to the webform table.
+  foreach ($schema['webform']['fields'] as $field => $spec) {
+    if (\Drupal::database()->schema()->fieldExists('webform', $field)) {
+      \Drupal::logger('system')->warning('Module install: Attempt to recreate field: "%field", when it already exists.', array('%field' => $field));
+    }
+    else {
+      \Drupal::database()->schema()->addField('webform', $field, $spec);
+    }
+  }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function iflc_cc_webform_uninstall() {
+  $schema['webform'] = [];
+  iflc_cc_webform_schema_alter($schema);
+  foreach ($schema['webform']['fields'] as $field => $specs) {
+    \Drupal::database()->schema()->dropField('webform', $field);
+  }
+}
+
+/**
+ * Implements hook_schema_alter().
+ */
+function iflc_cc_webform_schema_alter(&$schema) {
+    // Add the cc field to the webform table.
+  $schema['webform']['fields']['cc'] = [
+    'description' => 'Configuration for constant contact integration',
+    'type' => 'blob',
+    'not null' => TRUE,
+    'serialize' => TRUE,
+    'initial' => 'a:4:{s:6:"enable";i:0;s:14:"email_property";i:0;s:5:"lists";a:0:{}s:15:"addl_properties";a:0:{}}',
+  ];
+}

@@ -1,0 +1,84 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for the IFLC Misc module.
+ */
+
+/**
+ * Implements hook_uninstall().
+ */
+function iflc_misc_uninstall()
+{
+  // Delete configuration.
+  \Drupal::configFactory()->getEditable('iflc_misc.settings')->delete();
+}
+
+/**
+ * Migrate Drupal 7 variables to Drupal 10 configuration.
+ */
+function iflc_misc_update_10001()
+{
+  $config = \Drupal::configFactory()->getEditable('iflc_misc.settings');
+
+  // Only proceed if we haven't already migrated.
+  if ($config->isNew()) {
+    $database = \Drupal::database();
+
+    // Migrate omm_content variable if it exists
+    $omm_content = $database->select('variable', 'v')
+      ->fields('v', ['value'])
+      ->condition('name', 'omm_content')
+      ->execute()
+      ->fetchField();
+
+    if ($omm_content !== FALSE) {
+      $config->set('omm_content', unserialize($omm_content));
+    } else {
+      $config->set('omm_content', 'Insights is our one-minute broadcast.');
+    }
+
+    $config->save();
+
+    // Clean up old variable
+    $database->delete('variable')
+      ->condition('name', 'omm_content')
+      ->execute();
+  }
+}
+
+/**
+ * Update blocks to use new plugin system.
+ */
+function iflc_misc_update_10002()
+{
+  $message = t('Custom blocks have been converted to block plugins. You may need to reconfigure block placement in the block layout admin.');
+  return $message;
+}
+
+/**
+ * Update field formatters to use new plugin system.
+ */
+function iflc_misc_update_10003()
+{
+  $message = t('Field formatters have been converted to plugins. You may need to reconfigure field display settings.');
+  return $message;
+}
+
+/**
+ * Convert Views from Drupal 7 format to Drupal 10 configuration.
+ */
+function iflc_misc_update_10004()
+{
+  $message = t('Views have been converted to YAML configuration format. The following views are now available: admin_broadcasts_in_soundcloud, admin_resource_library, article_resources, articles_rss_feed, and audio_resources. You may need to review and adjust these views in the Views admin interface.');
+  return $message;
+}
+
+/**
+ * Remove old Views hooks and update to new plugin system.
+ */
+function iflc_misc_update_10005()
+{
+  $message = t('Views integration has been updated to use the new plugin system. Custom argument validators and other Views plugins may need manual review.');
+  return $message;
+}

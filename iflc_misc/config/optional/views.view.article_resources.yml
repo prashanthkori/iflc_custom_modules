@@ -1,0 +1,482 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.node.field_article_type
+    - field.storage.node.field_author
+    - field.storage.node.field_image
+    - node.type.article
+    - node.type.daily_devotional
+  module:
+    - image
+    - node
+    - text
+    - user
+id: article_resources
+label: 'Resources: Article'
+module: views
+description: 'Includes Read landing pages and blocks like current devotional and recent articles block in the front page.'
+tag: default
+base_table: node_field_data
+base_field: nid
+display:
+  default:
+    id: default
+    display_title: Default
+    display_plugin: default
+    position: 0
+    display_options:
+      title: 'Current Insights'
+      fields:
+        field_article_type:
+          id: field_article_type
+          table: node__field_article_type
+          field: field_article_type
+          plugin_id: field
+          label: ''
+          type: entity_reference_label
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: ''
+          type: string
+          settings:
+            link_to_entity: true
+          alter:
+            alter_text: true
+            text: '[title]'
+            make_link: true
+            prefix: '<h3 class="content-box--item--heading">'
+            suffix: '</h3>'
+            word_boundary: false
+            ellipsis: false
+        body:
+          id: body
+          table: node__body
+          field: body
+          plugin_id: field
+          label: ''
+          type: text_summary_or_trimmed
+          settings:
+            trim_length: 350
+        field_image:
+          id: field_image
+          table: node__field_image
+          field: field_image
+          plugin_id: field
+          label: ''
+          type: image
+          settings:
+            image_style: ''
+            image_link: ''
+      pager:
+        type: mini
+        options:
+          offset: 0
+          items_per_page: 1
+          tags:
+            next: previous
+            previous: next
+      exposed_form:
+        type: basic
+      access:
+        type: perm
+      cache:
+        type: time
+        options:
+          results_lifespan: 21600
+          output_lifespan: -1
+      sorts:
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: date
+          order: DESC
+      filters:
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            article: article
+        field_article_type_target_id:
+          id: field_article_type_target_id
+          table: node__field_article_type
+          field: field_article_type_target_id
+          plugin_id: taxonomy_index_tid
+          operator: 'not in'
+          value:
+            - '2'
+          vid: article_type
+      style:
+        type: default
+        options:
+          row_class: 'content-box--item clearfix'
+          default_row_class: false
+      row:
+        type: entity:node
+        options:
+          view_mode: full
+      query:
+        type: views_query
+      relationships: {  }
+      header: {  }
+      footer: {  }
+      empty: {  }
+      arguments: {  }
+      display_extenders: {  }
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - user.permissions
+      tags: {  }
+  current_article_page:
+    id: current_article_page
+    display_title: 'Articles Page'
+    display_plugin: page
+    position: 1
+    display_options:
+      title: 'Current Articles'
+      filters:
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            article: article
+        field_article_type_target_id:
+          id: field_article_type_target_id
+          table: node__field_article_type
+          field: field_article_type_target_id
+          plugin_id: taxonomy_index_tid
+          operator: in
+          value:
+            - '1'
+            - '3'
+            - '4'
+          vid: article_type
+      display_extenders: {  }
+      path: read/articles
+      menu:
+        type: 'normal'
+        title: Read
+        weight: -50
+        menu_name: main
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - user.permissions
+      tags: {  }
+  current_devotional_block:
+    id: current_devotional_block
+    display_title: 'Current Devotional Block'
+    display_plugin: block
+    position: 2
+    display_options:
+      title: 'Current Devotional'
+      pager:
+        type: some
+        options:
+          items_per_page: 1
+      fields:
+        field_article_type:
+          id: field_article_type
+          table: node__field_article_type
+          field: field_article_type
+          plugin_id: field
+          label: ''
+          alter:
+            alter_text: true
+            text: '<div class="views-field views-field-field-article-type grey-label">[field_article_type]</div>'
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: ''
+          type: string
+          settings:
+            link_to_entity: true
+          alter:
+            alter_text: true
+            text: '[title]'
+            make_link: true
+            prefix: '<h3 class="content-box--item--heading">'
+            suffix: '</h3>'
+            word_boundary: false
+            ellipsis: false
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: field
+          label: ''
+          exclude: true
+          type: timestamp
+          settings:
+            date_format: custom
+            custom_date_format: 'M j, Y'
+        field_author:
+          id: field_author
+          table: node__field_author
+          field: field_author
+          plugin_id: field
+          label: ''
+          alter:
+            alter_text: true
+            text: '<div class="date-author-wrapper clearfix"><div class="date">[created]</div><div class="separator"> / </div><div class="author">[field_author]</div></div>'
+        body:
+          id: body
+          table: node__body
+          field: body
+          plugin_id: field
+          label: ''
+          type: text_summary_or_trimmed
+          settings:
+            trim_length: 350
+        view_node:
+          id: view_node
+          table: node
+          field: view_node
+          plugin_id: entity_operations_links
+          label: ''
+          settings:
+            text: '...read more'
+      filters:
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+        field_article_type_target_id:
+          id: field_article_type_target_id
+          table: node__field_article_type
+          field: field_article_type_target_id
+          plugin_id: taxonomy_index_tid
+          operator: in
+          value:
+            - '2'
+          vid: article_type
+      style:
+        type: default
+        options:
+          row_class: 'content-box--item clearfix'
+          default_row_class: false
+      row:
+        type: fields
+      display_extenders: {  }
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - user.permissions
+      tags: {  }
+  todays_devotional_page:
+    id: todays_devotional_page
+    display_title: 'Todays Devotional Page'
+    display_plugin: page
+    position: 3
+    display_options:
+      title: 'Current Insight for Today'
+      fields:
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: ''
+          type: string
+          settings:
+            link_to_entity: true
+          alter:
+            alter_text: true
+            text: '[title]'
+            make_link: true
+            prefix: '<h3 class="content-box--item--heading">'
+            suffix: '</h3>'
+            word_boundary: false
+            ellipsis: false
+        body:
+          id: body
+          table: node__body
+          field: body
+          plugin_id: field
+          label: ''
+          type: text_summary_or_trimmed
+          settings:
+            trim_length: 350
+      filters:
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+        field_article_type_target_id:
+          id: field_article_type_target_id
+          table: node__field_article_type
+          field: field_article_type_target_id
+          plugin_id: taxonomy_index_tid
+          operator: in
+          value:
+            - '2'
+          vid: article_type
+      display_extenders: {  }
+      path: read/devotional
+      menu:
+        type: 'normal'
+        title: 'Daily Devotional'
+        weight: 0
+        menu_name: main
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - user.permissions
+      tags: {  }
+  recent_articles_block:
+    id: recent_articles_block
+    display_title: 'Recent Articles Block'
+    display_plugin: block
+    position: 4
+    display_options:
+      title: 'Current Articles'
+      pager:
+        type: some
+        options:
+          items_per_page: 4
+      use_more: true
+      use_more_always: false
+      use_more_text: 'more articles'
+      link_url: library/article
+      fields:
+        field_article_type:
+          id: field_article_type
+          table: node__field_article_type
+          field: field_article_type
+          plugin_id: field
+          label: ''
+          alter:
+            alter_text: true
+            text: '<div class="views-field views-field-field-article-type grey-label">[field_article_type]</div>'
+          delta_limit: 1
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: ''
+          type: string
+          settings:
+            link_to_entity: true
+          alter:
+            alter_text: true
+            text: '[title]'
+            make_link: true
+            prefix: '<h3 class="content-box--item--heading">'
+            suffix: '</h3>'
+            word_boundary: false
+            ellipsis: false
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: field
+          label: ''
+          exclude: true
+          type: timestamp
+          settings:
+            date_format: custom
+            custom_date_format: 'M j, Y'
+        field_author:
+          id: field_author
+          table: node__field_author
+          field: field_author
+          plugin_id: field
+          label: ''
+          alter:
+            alter_text: true
+            text: '<div class="date-author-wrapper clearfix"><div class="date">[created]</div><div class="separator"> / </div><div class="author">[field_author]</div></div>'
+        field_image:
+          id: field_image
+          table: node__field_image
+          field: field_image
+          plugin_id: field
+          label: ''
+          type: image
+          settings:
+            image_style: medium
+            image_link: content
+        body:
+          id: body
+          table: node__body
+          field: body
+          plugin_id: field
+          label: ''
+          type: text_summary_or_trimmed
+          settings:
+            trim_length: 350
+          alter:
+            strip_tags: true
+            preserve_tags: '<p> <em>'
+        view_node:
+          id: view_node
+          table: node
+          field: view_node
+          plugin_id: entity_operations_links
+          label: ''
+          settings:
+            text: '...read more'
+      style:
+        type: default
+        options:
+          row_class: 'content-box--item clearfix'
+          default_row_class: false
+      row:
+        type: fields
+      block_caching: -1
+      display_extenders: {  }
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - user.permissions
+      tags: {  }

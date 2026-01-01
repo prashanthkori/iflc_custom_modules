@@ -1,0 +1,1287 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - datetime
+    - image
+    - link
+    - node
+    - text
+    - user
+id: frontpage_banners
+label: "Frontpage Banners"
+module: views
+description: ""
+tag: default
+base_table: node_field_data
+base_field: nid
+display:
+  default:
+    id: default
+    display_title: Master
+    display_plugin: default
+    position: 0
+    display_options:
+      fields:
+        frontpage_banner_banner:
+          id: frontpage_banner_banner
+          table: node__frontpage_banner_banner
+          field: frontpage_banner_banner
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: field
+          label: ""
+          exclude: true
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: target_id
+          type: image
+          settings:
+            image_link: ""
+            image_style: ""
+            image_loading:
+              attribute: lazy
+          group_column: ""
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+        frontpage_banner_link:
+          id: frontpage_banner_link
+          table: node__frontpage_banner_link
+          field: frontpage_banner_link
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: field
+          label: ""
+          exclude: true
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: uri
+          type: link_separate
+          settings:
+            trim_length: 80
+            url_only: false
+            url_plain: true
+            rel: ""
+            target: ""
+          group_column: ""
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+        frontpage_banner_top:
+          id: frontpage_banner_top
+          table: node__frontpage_banner_top
+          field: frontpage_banner_top
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: field
+          label: ""
+          exclude: false
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: false
+          empty: ""
+          hide_empty: true
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: value
+          type: basic_string
+          settings: {}
+          group_column: value
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+        frontpage_banner_middle:
+          id: frontpage_banner_middle
+          table: node__frontpage_banner_middle
+          field: frontpage_banner_middle
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: field
+          label: ""
+          exclude: false
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: false
+          empty: ""
+          hide_empty: true
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: value
+          type: basic_string
+          settings: {}
+          group_column: value
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+        frontpage_banner_bottom:
+          id: frontpage_banner_bottom
+          table: node__frontpage_banner_bottom
+          field: frontpage_banner_bottom
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: field
+          label: ""
+          exclude: false
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: true
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: value
+          type: basic_string
+          settings: {}
+          group_column: value
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+      pager:
+        type: none
+        options:
+          offset: 0
+      exposed_form:
+        type: basic
+        options:
+          submit_button: Apply
+          reset_button: true
+          reset_button_label: Reset
+          exposed_sorts_label: "Sort by"
+          expose_sort_order: true
+          sort_asc_label: Asc
+          sort_desc_label: Desc
+      access:
+        type: perm
+        options:
+          perm: "access content"
+      cache:
+        type: none
+        options: {}
+      empty: {}
+      sorts:
+        field_weight_value:
+          id: field_weight_value
+          table: node__field_weight
+          field: field_weight_value
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: standard
+          order: ASC
+          expose:
+            label: ""
+            field_identifier: ""
+          exposed: false
+      arguments: {}
+      filters:
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            front_banner: front_banner
+          group: 1
+          exposed: false
+          expose:
+            operator_id: ""
+            label: ""
+            description: ""
+            use_operator: false
+            operator: ""
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: ""
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        sticky:
+          id: sticky
+          table: node_field_data
+          field: sticky
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: sticky
+          plugin_id: boolean
+          operator: "="
+          value: "1"
+          group: 1
+          exposed: true
+          expose:
+            operator_id: ""
+            label: Sticky
+            description: ""
+            use_operator: false
+            operator: sticky_op
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: sticky
+            required: true
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+              anonymous: "0"
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        type_2:
+          id: type_2
+          table: node_field_data
+          field: type
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            front_banner: front_banner
+          group: 2
+          exposed: false
+          expose:
+            operator_id: ""
+            label: ""
+            description: ""
+            use_operator: false
+            operator: ""
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: ""
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: created
+          plugin_id: date
+          operator: "<="
+          value:
+            min: ""
+            max: ""
+            value: now
+            type: offset
+          group: 2
+          exposed: true
+          expose:
+            operator_id: created_op
+            label: "Enable on"
+            description: ""
+            use_operator: false
+            operator: created_op
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: created
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+              anonymous: "0"
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        field_disable_value:
+          id: field_disable_value
+          table: node__field_disable
+          field: field_disable_value
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: datetime
+          operator: ">"
+          value:
+            min: ""
+            max: ""
+            value: now
+            type: offset
+          group: 2
+          exposed: true
+          expose:
+            operator_id: field_disable_value_op
+            label: "Disable after"
+            description: ""
+            use_operator: false
+            operator: field_disable_value_op
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: field_disable_value
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+              anonymous: "0"
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+      filter_groups:
+        operator: OR
+        groups:
+          1: AND
+          2: AND
+      style:
+        type: html_list
+        options:
+          grouping: {}
+          row_class: ""
+          default_row_class: false
+          type: ul
+          wrapper_class: ""
+          class: ""
+      row:
+        type: fields
+        options:
+          default_field_elements: false
+          inline: {}
+          separator: ""
+          hide_empty: true
+      query:
+        type: views_query
+        options:
+          query_comment: ""
+          disable_sql_rewrite: false
+          distinct: false
+          replica: false
+          query_tags: {}
+      relationships: {}
+      header: {}
+      footer: {}
+      display_extenders: {}
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - "languages:language_content"
+        - "languages:language_interface"
+        - url
+        - "url.query_args"
+        - "user.node_grants:view"
+        - user.permissions
+      tags:
+        - "config:field.storage.node.field_disable"
+        - "config:field.storage.node.field_weight"
+        - "config:field.storage.node.frontpage_banner_banner"
+        - "config:field.storage.node.frontpage_banner_bottom"
+        - "config:field.storage.node.frontpage_banner_link"
+        - "config:field.storage.node.frontpage_banner_middle"
+        - "config:field.storage.node.frontpage_banner_top"
+  block_1:
+    id: block_1
+    display_title: Block
+    display_plugin: block
+    position: 1
+    display_options:
+      cache:
+        type: time
+        options:
+          results_lifespan: 86400
+          results_lifespan_custom: 0
+          output_lifespan: -1
+          output_lifespan_custom: 0
+      display_extenders: {}
+    cache_metadata:
+      max-age: 86400
+      contexts:
+        - "languages:language_content"
+        - "languages:language_interface"
+        - url
+        - "url.query_args"
+        - "user.node_grants:view"
+        - user.permissions
+      tags:
+        - "config:field.storage.node.field_disable"
+        - "config:field.storage.node.field_weight"
+        - "config:field.storage.node.frontpage_banner_banner"
+        - "config:field.storage.node.frontpage_banner_bottom"
+        - "config:field.storage.node.frontpage_banner_link"
+        - "config:field.storage.node.frontpage_banner_middle"
+        - "config:field.storage.node.frontpage_banner_top"
+  page_1:
+    id: page_1
+    display_title: Management
+    display_plugin: page
+    position: 2
+    display_options:
+      title: "Manage Banners"
+      access:
+        type: perm
+        options:
+          perm: "administer nodes"
+      fields:
+        frontpage_banner_banner:
+          id: frontpage_banner_banner
+          table: node__frontpage_banner_banner
+          field: frontpage_banner_banner
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: field
+          label: Banner
+          exclude: false
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: target_id
+          type: image
+          settings:
+            image_link: ""
+            image_style: medium
+            image_loading:
+              attribute: lazy
+          group_column: ""
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: title
+          plugin_id: field
+          label: Title
+          exclude: false
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: true
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: value
+          type: string
+          settings:
+            link_to_entity: true
+          group_column: value
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+        field_weight:
+          id: field_weight
+          table: node__field_weight
+          field: field_weight
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: field
+          label: Weight
+          exclude: false
+          alter:
+            alter_text: true
+            text: "{{ field_weight }}"
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          click_sort_column: value
+          type: number_integer
+          settings:
+            thousand_separator: ""
+            prefix_suffix: false
+          group_column: value
+          group_columns: {}
+          group_rows: true
+          delta_limit: 0
+          delta_offset: 0
+          delta_reversed: false
+          delta_first_last: false
+          multi_type: separator
+          separator: ", "
+          field_api_classes: false
+        edit_node:
+          id: edit_node
+          table: node
+          field: edit_node
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          plugin_id: entity_link_edit
+          label: ""
+          exclude: false
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: false
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          text: Edit
+          output_url_as_text: false
+          absolute: false
+        delete_node:
+          id: delete_node
+          table: node
+          field: delete_node
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          plugin_id: entity_link_delete
+          label: Operations
+          exclude: false
+          alter:
+            alter_text: false
+            text: ""
+            make_link: false
+            path: ""
+            absolute: false
+            external: false
+            replace_spaces: false
+            path_case: none
+            trim_whitespace: false
+            alt: ""
+            rel: ""
+            link_class: ""
+            prefix: ""
+            suffix: ""
+            target: ""
+            nl2br: false
+            max_length: 0
+            word_boundary: true
+            ellipsis: true
+            more_link: false
+            more_link_text: ""
+            more_link_path: ""
+            strip_tags: false
+            trim: false
+            preserve_tags: ""
+            html: false
+          element_type: ""
+          element_class: ""
+          element_label_type: ""
+          element_label_class: ""
+          element_label_colon: true
+          element_wrapper_type: ""
+          element_wrapper_class: ""
+          element_default_classes: true
+          empty: ""
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          text: Delete
+          output_url_as_text: false
+          absolute: false
+      style:
+        type: table
+        options:
+          grouping: {}
+          row_class: ""
+          default_row_class: true
+          columns:
+            frontpage_banner_banner: frontpage_banner_banner
+            title: title
+            field_weight: field_weight
+            edit_node: delete_node
+            delete_node: delete_node
+          default: "-1"
+          info:
+            frontpage_banner_banner:
+              sortable: false
+              default_sort_order: asc
+              align: ""
+              separator: ""
+              empty_column: false
+              responsive: ""
+            title:
+              sortable: false
+              default_sort_order: asc
+              align: ""
+              separator: ""
+              empty_column: false
+              responsive: ""
+            field_weight:
+              sortable: false
+              default_sort_order: asc
+              align: ""
+              separator: ""
+              empty_column: false
+              responsive: ""
+            edit_node:
+              sortable: false
+              default_sort_order: asc
+              align: ""
+              separator: ""
+              empty_column: false
+              responsive: ""
+            delete_node:
+              sortable: false
+              default_sort_order: asc
+              align: ""
+              separator: "&emsp;"
+              empty_column: false
+              responsive: ""
+          override: true
+          sticky: false
+          summary: ""
+          empty_table: false
+          caption: ""
+      filters:
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            front_banner: front_banner
+          group: 1
+          exposed: false
+          expose:
+            operator_id: ""
+            label: ""
+            description: ""
+            use_operator: false
+            operator: ""
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: ""
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        sticky:
+          id: sticky
+          table: node_field_data
+          field: sticky
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: sticky
+          plugin_id: boolean
+          operator: "="
+          value: "1"
+          group: 1
+          exposed: true
+          expose:
+            operator_id: ""
+            label: Sticky
+            description: ""
+            use_operator: false
+            operator: sticky_op
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: sticky
+            required: false
+            remember: true
+            multiple: false
+            remember_roles:
+              authenticated: "0"
+              administrator: administrator
+              editor: editor
+              anonymous: "0"
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        type_2:
+          id: type_2
+          table: node_field_data
+          field: type
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            front_banner: front_banner
+          group: 2
+          exposed: false
+          expose:
+            operator_id: ""
+            label: ""
+            description: ""
+            use_operator: false
+            operator: ""
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: ""
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: authenticated
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          relationship: none
+          group_type: group
+          admin_label: ""
+          entity_type: node
+          entity_field: created
+          plugin_id: date
+          operator: "<="
+          value:
+            min: ""
+            max: ""
+            value: now
+            type: offset
+          group: 2
+          exposed: true
+          expose:
+            operator_id: created_op
+            label: Date
+            description: ""
+            use_operator: false
+            operator: created_op
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: created
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: "0"
+              administrator: administrator
+              editor: editor
+              anonymous: "0"
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+        field_disable_value:
+          id: field_disable_value
+          table: node__field_disable
+          field: field_disable_value
+          relationship: none
+          group_type: group
+          admin_label: ""
+          plugin_id: datetime
+          operator: ">"
+          value:
+            min: ""
+            max: ""
+            value: now
+            type: offset
+          group: 2
+          exposed: true
+          expose:
+            operator_id: field_disable_value_op
+            label: Date
+            description: ""
+            use_operator: false
+            operator: field_disable_value_op
+            operator_limit_selection: false
+            operator_list: {}
+            identifier: field_disable_value
+            required: false
+            remember: false
+            multiple: false
+            remember_roles:
+              authenticated: "0"
+              administrator: administrator
+              editor: editor
+              anonymous: "0"
+          is_grouped: false
+          group_info:
+            label: ""
+            description: ""
+            identifier: ""
+            optional: true
+            widget: select
+            multiple: false
+            remember: false
+            default_group: All
+            default_group_multiple: {}
+            group_items: {}
+      path: admin/content/iflc/banners
+      menu:
+        type: normal
+        title: Banners
+        description: ""
+        weight: 0
+        expanded: false
+        menu_name: admin
+        parent: ""
+        context: "0"
+      display_extenders: {}
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - "languages:language_content"
+        - "languages:language_interface"
+        - url
+        - "url.query_args"
+        - "user.node_grants:view"
+        - user.permissions
+      tags:
+        - "config:field.storage.node.field_disable"
+        - "config:field.storage.node.field_weight"
+        - "config:field.storage.node.frontpage_banner_banner"
+        - "config:field.storage.node.frontpage_banner_bottom"
+        - "config:field.storage.node.frontpage_banner_link"
+        - "config:field.storage.node.frontpage_banner_middle"
+        - "config:field.storage.node.frontpage_banner_top"

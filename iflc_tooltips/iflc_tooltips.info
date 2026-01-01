@@ -1,0 +1,4 @@
+name = IFLC Tooltips
+description = Adds tooltips to different links such as resource library links / tags.
+package = Custom
+core = 7.x

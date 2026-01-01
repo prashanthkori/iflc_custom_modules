@@ -1,0 +1,47 @@
+<?php
+
+/**
+ * Implements hook_field_attach_view_alter().
+ */
+function iflc_tooltips_field_attach_view_alter(&$output, $context) {
+  $fields = [
+    'field_topic' => t('Discover more resources on the topic "@tag"'),
+    'field_broadcast_series' => t('Discover more messages from "@tag"'),
+    'field_author' => t('Discover more articles by @tag'),
+    'field_article_type' => t('Discover more "@tag" articles'),
+    'field_video_series' => t('Discover more videos from "@tag"'),
+  ];
+
+  foreach ($fields as $field_name => $message) {
+    if (isset($output[$field_name])) {
+      foreach (\Drupal\Core\Render\Element::children($output[$field_name]) as $key) {
+        // RSS feeds do not have some fields linked.
+        if (isset($output[$field_name][$key]['#title'])) {
+          $tag = $output[$field_name][$key]['#title'];
+          $title = str_replace('@tag', $tag, $message);
+          $output[$field_name][$key]['#attributes']['title'] = $title;
+        }
+      }
+    }
+  }
+
+  if (isset($output['field_scripture']) && 'rss' != $context['display']) {
+    $node = $context['entity'];
+    if ('paws_tales' == $node->type) {
+      return;
+    }
+
+    foreach (\Drupal\Core\Render\Element::children($output['field_scripture']) as $key) {
+      if ($output['field_scripture'][$key]['#custom_scripture']) {
+        $tooltip = t('Discover more resources in our library');
+      }
+      else {
+        $tooltip = t('Discover more resources on @book', [
+          '@book' => $output['field_scripture'][$key]['#main_reference'],
+        ]);
+      }
+
+      $output['field_scripture'][$key]['#attributes']['title'] = $tooltip;
+    }
+  }
+}

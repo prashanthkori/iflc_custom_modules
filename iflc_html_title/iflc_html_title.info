@@ -1,0 +1,5 @@
+name = IFLC HTML Title
+description = Extends the html_title module. Adds a &lt;u&gt; tag in allowed elements and alters titles where not altered by html_title.
+package = Custom
+dependencies[] = html_title
+core = 7.x

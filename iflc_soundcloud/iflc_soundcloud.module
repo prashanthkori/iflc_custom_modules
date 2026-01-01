@@ -1,0 +1,649 @@
+<?php
+
+/**
+ * @file
+ * Provides SoundCloud integration using njasm/soundcloud library.
+ */
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Url;
+use Drupal\Core\Link;
+use Drupal\Core\Cache\Cache;
+use Drupal\Core\Messenger\MessengerInterface;
+use Psr\Log\LogLevel;
+use Njasm\Soundcloud\SoundcloudFacade;
+use Njasm\Soundcloud\Exception\InvalidHttpResponseCodeException;
+
+/**
+ * For RSS feeds.
+ */
+define('SOUNDCLOUD_USER', 'insightforlivingcanada');
+define('SOUNDCLOUD_MP3_URL', 'http://feeds.soundcloud.com/stream/');
+define('SOUNDCLOUD_PERMALINK_URL', 'https://soundcloud.com/');
+define('SOUNDCLOUD_API_URL', 'https://api.soundcloud.com/');
+
+/**
+ * Helper function to request tokens through submit button.
+ */
+function soundcloud_request_new_token_submit($form, FormStateInterface $form_state)
+{
+    $token = soundcloud_request_token();
+
+    // Check results
+    if ($token) {
+        \Drupal::messenger()->addMessage(t('New access token has been successfully requested.'));
+    } else {
+        \Drupal::messenger()->addMessage(t('Failed to request new access token.'), MessengerInterface::TYPE_ERROR);
+    }
+}
+
+/**
+ * Helper function to refresh tokens.
+ *
+ * This is called either through the backend or during cron.
+ */
+function soundcloud_refresh_token()
+{
+    try {
+        $sc = soundcloud_initialize();
+        $config = \Drupal::config('iflc_soundcloud.settings');
+        $mode = $config->get('soundcloud_mode') ?: 'production';
+
+        $access_token = $config->get('soundcloud_access_token_' . $mode);
+        if ($access_token && isset($access_token['refresh_token'])) {
+            // Use the refresh token to get a new access token
+            $response = $sc->post('/oauth2/token', [
+                'grant_type' => 'refresh_token',
+                'refresh_token' => $access_token['refresh_token'],
+                'client_id' => $config->get('soundcloud_client_id'),
+                'client_secret' => $config->get('soundcloud_client_secret'),
+            ])->request();
+
+            $new_access_token = $response->bodyArray();
+
+            \Drupal::configFactory()->getEditable('iflc_soundcloud.settings')
+                ->set('soundcloud_access_token_' . $mode, $new_access_token)
+                ->set('soundcloud_token_refreshed', time())
+                ->save();
+        }
+    } catch (InvalidHttpResponseCodeException $e) {
+        \Drupal::logger('iflc_soundcloud_refresh_token')->error($e->getMessage());
+    }
+}
+
+/**
+ * Helper function to request tokens.
+ */
+function soundcloud_request_token()
+{
+    try {
+        $sc = soundcloud_initialize();
+
+        // Add logging before calling credentials flow
+        \Drupal::logger('iflc_soundcloud_cred')->info('Requesting new token using client credentials.');
+
+        // Use client credentials flow
+        $response = $sc->post('/oauth2/token', [
+            'grant_type' => 'client_credentials',
+            'client_id' => \Drupal::config('iflc_soundcloud.settings')->get('soundcloud_client_id'),
+            'client_secret' => \Drupal::config('iflc_soundcloud.settings')->get('soundcloud_client_secret'),
+        ])->request();
+
+        $token_data = $response->bodyArray();
+
+        // Validating and saving the new access token and additional data
+        if (isset($token_data['access_token'])) {
+            $config = \Drupal::configFactory()->getEditable('iflc_soundcloud.settings');
+            $mode = $config->get('soundcloud_mode') ?: 'production';
+
+            // Save the entire response
+            $config->set('soundcloud_response_' . $mode, $token_data);
+
+            // Log the received token and other details
+            \Drupal::logger('iflc_soundcloud_cred_access_token')->info('New token received: @access_token, expires in: @expires_in', [
+                '@access_token' => $token_data['access_token'],
+                '@expires_in' => $token_data['expires_in'] ?? 'N/A',
+            ]);
+
+            // Update the token refresh time
+            $config->set('soundcloud_token_refreshed', time())->save();
+
+            return $sc;
+        } else {
+            \Drupal::logger('iflc_soundcloud_cred')->error('Failed to receive new token.');
+        }
+    } catch (InvalidHttpResponseCodeException $e) {
+        // Log error details and response body
+        \Drupal::logger('iflc_soundcloud_request_token')->error('Error requesting token: @message', ['@message' => $e->getMessage()]);
+    }
+
+    return false;
+}
+
+/**
+ * Initialize SoundCloud object with access privileges.
+ */
+function soundcloud_initialize_oauth()
+{
+    $sc = &drupal_static(__FUNCTION__);
+
+    if (!isset($sc)) {
+        $sc = soundcloud_initialize();
+        if ($sc) {
+            $config = \Drupal::config('iflc_soundcloud.settings');
+            $mode = $config->get('soundcloud_mode') ?: 'production';
+            $access_token = $config->get('soundcloud_access_token_' . $mode);
+
+            if ($access_token && isset($access_token['access_token'])) {
+                $refreshed = $config->get('soundcloud_token_refreshed');
+                $expires_in = new DateTime(date('Y-m-d H:i', $refreshed));
+                $expires_in->modify('+6 hours');
+                $now = new DateTime();
+
+                // Access Token has already expired.
+                if ($now >= $expires_in) {
+                    soundcloud_refresh_token();
+                    // Retrieve the new access tokens.
+                    $config = \Drupal::config('iflc_soundcloud.settings');
+                    $access_token = $config->get('soundcloud_access_token_' . $mode);
+                }
+
+                $sc->setAccessToken($access_token['access_token']);
+            }
+            // Use basic authentication to connect with SoundCloud.
+            else {
+                soundcloud_request_token();
+            }
+        }
+    }
+
+    return $sc;
+}
+
+/**
+ * Helper function to initialize Soundcloud.
+ */
+function soundcloud_initialize()
+{
+    $sc = &drupal_static(__FUNCTION__);
+
+    if (!isset($sc)) {
+        $config = \Drupal::config('iflc_soundcloud.settings');
+        $client_id = $config->get('soundcloud_client_id');
+        $client_secret = $config->get('soundcloud_client_secret');
+
+        if ($client_id && $client_secret) {
+            $sc = new SoundcloudFacade($client_id, $client_secret);
+        } else {
+            $url = Url::fromRoute('iflc_soundcloud.settings');
+            $link = Link::fromTextAndUrl(t('Configure SoundCloud'), $url)->toString();
+            $message = t('SoundCloud API credentials are not configured.');
+
+            // Assuming you have a helper function for notifications
+            if (function_exists('_iflc_notify_error')) {
+                _iflc_notify_error('iflc_soundcloud_initialize', $message, $link);
+            } else {
+                \Drupal::logger('iflc_soundcloud_initialize')->error($message);
+            }
+            return false;
+        }
+    }
+
+    return $sc;
+}
+
+/**
+ * Get embed code for SoundCloud URL.
+ */
+function _get_embed_code($url, $embed_options = [])
+{
+    $parameters = _get_soundcloud_parameters_array($embed_options);
+
+    // Check database cache if the embed code is already there.
+    $cid = 'embed:' . $url . ':' . hash('md5', serialize($parameters));
+    $cache = \Drupal::cache('soundcloud');
+
+    if ($result = $cache->get($cid)) {
+        return $result->data;
+    }
+
+    if ($sc = soundcloud_initialize()) {
+        try {
+            $request_parameters = ['url' => $url] + $parameters;
+
+            // Use the oembed endpoint
+            $response = $sc->get('/oembed', $request_parameters)->request();
+            $result = $response->bodyObject();
+
+            $cache->set($cid, $result);
+            return $result;
+        } catch (InvalidHttpResponseCodeException $e) {
+            \Drupal::logger('iflc_soundcloud')->error($e->getMessage());
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Resolve a SoundCloud URL to its corresponding entity.
+ */
+function _resolve_soundcloud_url_to_entity($permalink_url, $auth = false, $throw_exception = false, $cache = true)
+{
+    \Drupal::logger('iflc_soundcloud_debug')->info('Attempting to resolve SoundCloud URL: @url with auth: @auth', ['@url' => $permalink_url, '@auth' => $auth]);
+
+    $soundcloud_entities = &drupal_static(__FUNCTION__);
+
+    if (!isset($soundcloud_entities[$permalink_url])) {
+        $cid = 'entity:' . $permalink_url;
+        $cache_backend = \Drupal::cache('soundcloud');
+
+        if ($cache && $result = $cache_backend->get($cid)) {
+            \Drupal::logger('iflc_soundcloud_cache')->info('Data for URL @url found in cache.', ['@url' => $permalink_url]);
+            $soundcloud_entities[$permalink_url] = $result->data;
+        } else {
+            \Drupal::logger('iflc_soundcloud_cache_miss')->info('Data for URL @url not found in cache. Initializing SoundCloud client.', ['@url' => $permalink_url]);
+
+            $sc = $auth ? soundcloud_initialize_oauth() : soundcloud_initialize();
+            if (!$sc) {
+                \Drupal::logger('iflc_soundcloud_not_sc')->error('SoundCloud initialization failed for URL @url.', ['@url' => $permalink_url]);
+                return false;
+            }
+
+            try {
+                $response = $sc->get('/resolve', ['url' => $permalink_url])->request();
+                $result = $response->bodyArray();
+
+                \Drupal::logger('iflc_soundcloud_success')->info('Resolved track info for URL: @url', ['@url' => $permalink_url]);
+
+                $soundcloud_entities[$permalink_url] = $result;
+                $cache_backend->set($cid, $result);
+            } catch (InvalidHttpResponseCodeException $e) {
+                if ($e->getHttpCode() == 401) {
+                    \Drupal::logger('iflc_soundcloud_401')->error('Received 401 Unauthorized for URL @url.', ['@url' => $permalink_url]);
+                }
+
+                if ($throw_exception) {
+                    throw $e;
+                }
+
+                \Drupal::logger('iflc_soundcloud_request_exception')->error('Exception when trying to resolve SoundCloud URL: @url.', ['@url' => $permalink_url]);
+
+                $message = $e->getHttpCode() . ' on ' . __FUNCTION__ . ' for ' . $permalink_url;
+                \Drupal::logger('iflc_soundcloud')->error($message . ': ' . $e->getMessage());
+                $soundcloud_entities[$permalink_url] = false;
+            }
+        }
+    }
+
+    return $soundcloud_entities[$permalink_url];
+}
+
+/**
+ * Check if the SoundCloud track is public or requires authentication.
+ */
+function check_track_privacy($soundcloud_url)
+{
+    \Drupal::logger('soundcloud_privacy_check')->info('Checking privacy for URL: @url', ['@url' => $soundcloud_url]);
+
+    $track = _resolve_soundcloud_url_to_entity($soundcloud_url, false);
+    if ($track) {
+        \Drupal::logger('soundcloud_privacy_check')->info('Track is public: @url', ['@url' => $soundcloud_url]);
+        return 'public';
+    } else {
+        \Drupal::logger('soundcloud_privacy_check')->warning('Track requires authentication: @url', ['@url' => $soundcloud_url]);
+        return 'private';
+    }
+}
+
+/**
+ * Resolve a SoundCloud URL to its corresponding internal URL.
+ */
+function _resolve_soundcloud_url_to_internal_url($permalink_url, $auth = true, $throw_error = false)
+{
+    $internal_urls = &drupal_static(__FUNCTION__);
+
+    if (!isset($internal_urls[$permalink_url])) {
+        $cid = 'internal_url:' . $permalink_url;
+        $cache = \Drupal::cache('soundcloud');
+
+        if ($result = $cache->get($cid)) {
+            $internal_urls[$permalink_url] = $result->data;
+        } else {
+            $sc = ($auth) ? soundcloud_initialize_oauth() : soundcloud_initialize();
+            if (!$sc) {
+                return false;
+            }
+
+            try {
+                $response = $sc->get('/resolve', ['url' => $permalink_url])->request();
+
+                // For njasm/soundcloud, we need to check if this is a redirect response
+                if ($response->getHttpCode() == 302) {
+                    $location = $response->getHeader('Location');
+                    $internal_urls[$permalink_url] = $location;
+                    $cache->set($cid, $location);
+                } else {
+                    // If it's a 200 response, get the URI from the response body
+                    $body = $response->bodyArray();
+                    if (isset($body['uri'])) {
+                        $internal_urls[$permalink_url] = $body['uri'];
+                        $cache->set($cid, $body['uri']);
+                    }
+                }
+            } catch (InvalidHttpResponseCodeException $e) {
+                if ($throw_error) {
+                    throw $e;
+                } else {
+                    $message = $e->getHttpCode() . ' on ' . __FUNCTION__ . ' for ' . $permalink_url;
+                    \Drupal::logger('iflc_soundcloud')->error($message . ': ' . $e->getMessage());
+                    $internal_urls[$permalink_url] = false;
+                }
+            }
+        }
+    }
+
+    return $internal_urls[$permalink_url];
+}
+
+/**
+ * Helper function to get the mp3 info for feeds.
+ */
+function _get_soundcloud_mp3_info($soundcloud_url)
+{
+    \Drupal::logger('iflc_soundcloud_input_url')->info('Input URL for _get_soundcloud_mp3_info: @url', ['@url' => $soundcloud_url]);
+
+    $mp3_info = ['audio_url' => '', 'length' => ''];
+
+    // Attempt to resolve the track without authentication
+    $auth = false;
+    \Drupal::logger('iflc_soundcloud_attempt_no_auth')->info('Attempting to resolve SoundCloud URL: @url with auth: @auth', ['@url' => $soundcloud_url, '@auth' => $auth]);
+
+    $track = _resolve_soundcloud_url_to_entity($soundcloud_url, $auth);
+
+    if (!$track) {
+        // If resolving without authentication fails, try with authentication
+        $auth = true;
+        \Drupal::logger('iflc_soundcloud_attempt_with_auth')->info('Reattempting to resolve SoundCloud URL: @url with auth: @auth', ['@url' => $soundcloud_url, '@auth' => $auth]);
+        $track = _resolve_soundcloud_url_to_entity($soundcloud_url, $auth);
+    }
+
+    if ($track) {
+        $file = $track['id'] . '-'
+            . str_replace('/', '-', explode('soundcloud.com/', $track['permalink_url'])[1])
+            . '.mp3';
+        $mp3_info['audio_url'] = SOUNDCLOUD_MP3_URL . $file;
+        $mp3_info['length'] = $track['duration'];
+
+        \Drupal::logger('iflc_soundcloud_resolved_info')->info('Resolved track info for URL: @url', ['@url' => $soundcloud_url]);
+    } else {
+        \Drupal::logger('iflc_soundcloud_resolve_failed')->warning('Failed to resolve track info for URL: @url', ['@url' => $soundcloud_url]);
+    }
+
+    \Drupal::logger('iflc_soundcloud_output_mp3_info')->info('Output mp3_info generated for URL: @url', ['@url' => $soundcloud_url]);
+
+    return $mp3_info;
+}
+
+/**
+ * Get SoundCloud user info.
+ */
+function _get_soundcloud_me()
+{
+    if ($sc = soundcloud_initialize_oauth()) {
+        try {
+            $response = $sc->get('/me')->request();
+            return $response->bodyArray();
+        } catch (InvalidHttpResponseCodeException $e) {
+            \Drupal::logger('iflc_soundcloud')->error($e->getMessage());
+            _soundcloud_error_info($e);
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Store and retrieve SoundCloud error info.
+ */
+function _soundcloud_error_info($exception = null)
+{
+    $error_info = &drupal_static(__FUNCTION__);
+
+    if (isset($exception)) {
+        $error_info = $exception->getMessage();
+    }
+
+    return $error_info;
+}
+
+/**
+ * Updates SoundCloud track information.
+ */
+function _update_soundcloud_track($data, $endpoint)
+{
+    $soundcloud = soundcloud_initialize_oauth();
+
+    $track_data = [];
+    foreach ($data as $key => $value) {
+        $track_data['track[' . $key . ']'] = $value;
+    }
+
+    try {
+        $response = $soundcloud->put('/' . $endpoint, $track_data)->request();
+        return $response->bodyArray();
+    } catch (InvalidHttpResponseCodeException $e) {
+        $message = $e->getHttpCode() . ' on ' . __FUNCTION__ . ' for ' . $endpoint;
+        \Drupal::logger('iflc_soundcloud')->error($message . ': ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Creates SoundCloud playlist.
+ */
+function _create_soundcloud_playlist($fields)
+{
+    $soundcloud = soundcloud_initialize_oauth();
+
+    $postData = [];
+    foreach ($fields as $key => $value) {
+        $postData['playlist[' . $key . ']'] = $value;
+    }
+
+    try {
+        $response = $soundcloud->post('/playlists', $postData)->request();
+        return $response->bodyArray();
+    } catch (InvalidHttpResponseCodeException $e) {
+        $message = $e->getHttpCode() . ' on ' . __FUNCTION__ . ' message ' .
+            ($fields['title'] ?? 'Unknown') . ' | ' . ($fields['permalink'] ?? 'Unknown');
+        \Drupal::logger('iflc_soundcloud')->error($message . ': ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Updates playlist info.
+ */
+function _update_soundcloud_playlist($playlistID, $trackIDs, $fields = [])
+{
+    $soundcloud = soundcloud_initialize_oauth();
+
+    // Prepare the data for updating playlist
+    $playlist_data = $fields;
+    if (!empty($trackIDs)) {
+        $tracks = [];
+        foreach ($trackIDs as $trackID) {
+            $tracks[] = ['id' => $trackID];
+        }
+        $playlist_data['tracks'] = $tracks;
+    }
+
+    $postData = [];
+    foreach ($playlist_data as $key => $value) {
+        $postData['playlist[' . $key . ']'] = $value;
+    }
+
+    try {
+        $response = $soundcloud->put('/playlists/' . $playlistID, $postData)->request();
+        return $response->bodyArray();
+    } catch (InvalidHttpResponseCodeException $e) {
+        $message = $e->getHttpCode() . ' on ' . __FUNCTION__ . ' on playlist ID ' . $playlistID;
+        \Drupal::logger('iflc_soundcloud')->error($message . ': ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * #submit callback for testing the SoundCloud token.
+ */
+function _submit_soundcloud_test_token($form, FormStateInterface $form_state)
+{
+    $sc = soundcloud_initialize();
+    $config = \Drupal::config('iflc_soundcloud.settings');
+    $mode = $config->get('soundcloud_mode') ?: 'production';
+    $response = $config->get('soundcloud_response_' . $mode);
+
+    if ($response && isset($response['access_token'])) {
+        $sc->setAccessToken($response['access_token']);
+
+        try {
+            $response_obj = $sc->get('/me')->request();
+            $me = $response_obj->bodyArray();
+
+            if ($me) {
+                $msg = 'Success! Tested at ' . date('Y-m-d H:i:s');
+                $msg .= (\Drupal::moduleHandler()->moduleExists('devel')) ? '<pre>' . print_r($me, true) . '</pre>' : '<p>Data received but cannot display since devel is not installed.</p>';
+            } else {
+                $msg = 'Failed to receive data from SoundCloud. Tested at ' . date('Y-m-d H:i:s');
+            }
+        } catch (InvalidHttpResponseCodeException $e) {
+            \Drupal::logger('soundcloud_test_token')->error('Error requesting user info: @message, HTTP code: @code', ['@message' => $e->getMessage(), '@code' => $e->getHttpCode()]);
+            $msg = 'Failed! An error occurred while testing the token at ' . date('Y-m-d H:i:s') . '.';
+            $msg .= '<p>Error: ' . htmlspecialchars($e->getMessage()) . '</p>';
+        }
+    } else {
+        \Drupal::logger('soundcloud_test_token')->warning('No valid access token available for testing.');
+        $msg = 'Failed! No valid access token available for testing at ' . date('Y-m-d H:i:s') . '.';
+    }
+
+    $form_state->set('soundcloud', $msg);
+}
+
+/**
+ * #submit callback for refreshing soundcloud token.
+ */
+function _submit_soundcloud_refresh_token($form, FormStateInterface $form_state)
+{
+    soundcloud_refresh_token();
+}
+
+/**
+ * Ajax callback for testing access tokens.
+ */
+function _ajax_form_soundcloud_test_token($form, FormStateInterface $form_state)
+{
+    return [
+        '#prefix' => '<div id="test-results-wrapper">',
+        '#markup' => $form_state->get('soundcloud'),
+        '#suffix' => '</div>',
+    ];
+}
+
+/**
+ * Ajax callback for refreshing tokens.
+ */
+function _ajax_form_soundcloud_refresh_token($form, FormStateInterface $form_state)
+{
+    $config = \Drupal::config('iflc_soundcloud.settings');
+    $mode = $config->get('soundcloud_mode') ?: 'production';
+    $access_token = $config->get('soundcloud_access_token_' . $mode);
+
+    if ($access_token) {
+        return _access_token_info($access_token, $mode);
+    }
+
+    return [
+        '#prefix' => '<div id="access-token-info-wrapper">',
+        '#markup' => '<p>There was a problem retrieving the access token. Check the logs.</p>',
+        '#suffix' => '</div>',
+    ];
+}
+
+/**
+ * Get renderable array for access token info.
+ */
+function _access_token_info($access_token, $mode)
+{
+    $config = \Drupal::config('iflc_soundcloud.settings');
+    $refreshed = $config->get('soundcloud_token_refreshed');
+    $refreshed_date = date('Y-m-d H:i', $refreshed);
+    $expires_in = new DateTime($refreshed_date);
+    $expires_in = $expires_in->add(new DateInterval('PT6H'))->format('Y-m-d H:i');
+
+    $access_token_display = is_array($access_token) ?
+        (isset($access_token['access_token']) ? substr($access_token['access_token'], 0, 20) . '...' : 'N/A') :
+        substr($access_token, 0, 20) . '...';
+
+    $access_token_info = [
+        'Mode: ' . $mode,
+        'Access Token: ' . $access_token_display,
+        'Last refreshed: ' . $refreshed_date,
+        'Expires around: ' . $expires_in . ' <em>(6h after last refresh)</em>',
+    ];
+
+    return [
+        '#prefix' => '<div id="access-token-info-wrapper">',
+        '#markup' => '<p>' . implode('<br />', $access_token_info) . '</p>',
+        '#suffix' => '</div>',
+    ];
+}
+
+/**
+ * Get SoundCloud parameters array with defaults.
+ */
+function _get_soundcloud_parameters_array($options = [])
+{
+    $default = [
+        'visual' => 'false',
+        'maxheight' => '166',
+        'color' => '006EA5',
+        'show_playcount' => 'false',
+        'hide_related' => 'true',
+        'show_comments' => 'false',
+        'show_user' => 'false',
+        'buying' => 'false',
+        'show_artwork' => 'false',
+        'theme_color' => 'ececec',
+        'sharing' => 'false'
+    ];
+
+    foreach ($options as $parameter => $value) {
+        $default[$parameter] = $value;
+    }
+
+    return $default;
+}
+
+/**
+ * Get SoundCloud popup URL with parameters.
+ */
+function _get_soundcloud_popup_url($url, $options = [])
+{
+    $parameters = _get_soundcloud_parameters_array($options);
+    $url = $url . '?';
+
+    foreach ($parameters as $parameter => $value) {
+        $url = $url . $parameter . '=' . $value . '&';
+    }
+
+    return $url;
+}
+
+/**
+ * Clear the soundcloud cache.
+ */
+function soundcloud_cache_clear()
+{
+    \Drupal::cache('soundcloud')->deleteAll();
+}

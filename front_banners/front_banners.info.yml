@@ -1,0 +1,7 @@
+name: 'Front Page Banners'
+description: 'Banners that belong on the front page.'
+core_version_requirement: ^8 || ^9 || ^10
+package: Custom
+dependencies:
+  views: 'drupal:views'
+type: module

@@ -1,0 +1,6 @@
+name: 'IFLC Free MP3'
+description: 'Set the Free MP3 for the monthly switchover'
+package: Custom
+core_version_requirement: ^8 || ^9 || ^10
+type: module
+dependencies: {  }

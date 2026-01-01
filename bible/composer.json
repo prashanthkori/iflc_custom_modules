@@ -1,0 +1,19 @@
+{
+  "name": "drupal/bible",
+  "type": "drupal-module",
+  "description": "A Drupal module for reading Bible versions and translations natively in your website.",
+  "keywords": ["Drupal", "Bible", "Christianity"],
+  "homepage": "https://www.drupal.org/project/bible",
+  "license": "GPL-2.0-or-later",
+  "authors": [
+    {
+      "name": "Dieuwe de Boer",
+      "homepage": "https://www.drupal.org/u/dieuwe",
+      "role": "Maintainer"
+    }
+  ],
+  "support": {
+    "issues": "https://www.drupal.org/project/issues/bible",
+    "source": "https://git.drupalcode.org/project/bible"
+  }
+}

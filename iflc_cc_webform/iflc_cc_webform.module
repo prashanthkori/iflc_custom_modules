@@ -1,0 +1,311 @@
+<?php
+
+/**
+ * Implements hook_entity_load().
+ */
+function iflc_cc_webform_entity_load(array &$entities)
+{
+    foreach ($entities as $entity) {
+        // Only proceed if this is a Node entity and is of type that uses Webform.
+        if ($entity instanceof \Drupal\node\NodeInterface && $entity->hasField('webform')) {
+            $webform_data = $entity->get('webform')->getValue();
+
+            // If the 'cc' key is set and is a serialized string, unserialize it.
+            // This assumes you're storing extra metadata like 'cc' in a custom field or attached array.
+            if (!empty($entity->webform['cc']) && is_string($entity->webform['cc'])) {
+                $entity->webform['cc'] = unserialize($entity->webform['cc']);
+            }
+        }
+    }
+}
+
+
+/**
+ * Implements hook_webform_node_defaults_alter().
+ */
+function iflc_cc_webform_webform_node_defaults_alter(&$defaults)
+{
+    $defaults['cc'] = [
+        'enable' => 0,
+        'email_property' => 0,
+        'lists' => [],
+        'addl_properties' => [],
+    ];
+}
+
+/**
+ * Helper function to set defaults of configs added after module installation.
+ *
+ * Configurations in these functions are added after we have already setup
+ * the schema for iflc_cc_webform.
+ */
+function _set_defaults_for_cc_integration(&$defaults)
+{
+    $config = [
+        'action_by' => 'ACTION_BY_VISITOR',
+    ];
+
+    foreach ($config as $key => $value) {
+        if (!isset($defaults[$key])) {
+            $defaults[$key] = $value;
+        }
+    }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function iflc_cc_webform_form_webform_configure_form_alter(&$form, &$form_state, $form_id)
+{
+    $defaults = $form['#node']->webform['cc'];
+    _set_defaults_for_cc_integration($defaults);
+
+    $form['cc'] = array(
+        '#ife_mode' => 'disabled',
+        '#type' => 'fieldset',
+        '#title' => t('Constant Contact'),
+        '#collapsible' => TRUE,
+        '#collapsed' => TRUE,
+        '#weight' => 50,
+        '#tree' => TRUE,
+    );
+
+    $email_components = $other_components = [];
+    $node = $form['#node'];
+    foreach ($node->webform['components'] as $cid => $component) {
+        if ('email' == $component['type']) {
+            $email_components[$cid] = $component['name'];
+        } elseif ('fieldset' != $component['type']) {
+            $other_components[$cid] = $component['name'];
+        }
+    }
+
+    // Enable configuration only if at least 1 email component exists.
+    if (!empty($email_components)) {
+        $form['cc']['enable'] = [
+            '#type' => 'checkbox',
+            '#title' => t('Integrate this webform with Constant Contact'),
+            '#default_value' => $defaults['enable'],
+        ];
+
+        // Put the rest of the configuration in a fieldset so we can collectively
+        // hide them, instead of having a #states attribute for each property.
+        $form['cc']['prop'] = [
+            '#type' => 'fieldset',
+            '#title' => t('Configuration'),
+            '#collapsible' => FALSE,
+            '#states' => [
+                'visible' => [':input[name="cc[enable]"]' => ['checked' => TRUE]],
+            ],
+        ];
+
+        if ($lists = \Drupal::state()->get('cc_lists', FALSE)) {
+            $form['cc']['prop']['action_by'] = [
+                '#type' => 'select',
+                '#title' => t('"action_by" Parameter"'),
+                '#description' => 'Defines who initiated the action of adding the ' .
+                    'contact. If the new contact has subscribed themselves, use ' .
+                    'ACTION_BY_VISITOR. If the new contact is implicitly being ' .
+                    'subscribed to a list, use ACTION_BY_OWNER. For instance, ' .
+                    'a user signing up to Insights Magazine who is implicitly being ' .
+                    'subcribed to enews as well should have ACTION_BY_OWNER. A user ' .
+                    'signing up for Emailcast through the Emailcast sign-up should ' .
+                    'have ACTION_BY_VISITOR.',
+                '#default_value' => $defaults['action_by'],
+                '#options' => array_combine([
+                    'ACTION_BY_VISITOR',
+                    'ACTION_BY_OWNER'
+                ], [
+                    'ACTION_BY_VISITOR',
+                    'ACTION_BY_OWNER'
+                ]),
+                '#states' => [
+                    'required' => [':input[name="cc[enable]"]' => ['checked' => TRUE]],
+                ],
+            ];
+
+            $form['cc']['prop']['lists'] = [
+                '#type' => 'select',
+                '#title' => t('Contact Lists'),
+                '#default_value' => array_keys($defaults['lists']),
+                '#description' => t('Users who enters a submission for this form would be subscribed to the selected lists.'),
+                '#options' => $lists,
+                '#multiple' => TRUE,
+                '#size' => 10,
+                '#states' => [
+                    'required' => [':input[name="cc[enable]"]' => ['checked' => TRUE]],
+                ],
+            ];
+
+            $form['cc']['prop']['email_property'] = [
+                '#type' => 'select',
+                '#title' => t('E-mail address'),
+                '#description' => t('The email address component. The value in this component should be the email being subscribed.'),
+                '#options' => $email_components,
+                '#default_value' => $defaults['email_property'],
+                '#states' => [
+                    'required' => [':input[name="cc[enable]"]' => ['checked' => TRUE]],
+                ],
+            ];
+
+            if (!empty($other_components)) {
+                $form['cc']['prop']['addl'] = [
+                    '#type' => 'container',
+                    '#markup' => '<strong>' .
+                        t('Map components to constant contact properties') . '</strong>',
+                ];
+
+                // Get Constant Contact's properties.
+                $contact_properties = get_object_vars(_cc_instantiate_contact([]));
+                // Do not map these properties
+                // todo support mapping of addresses
+                $excluded_properties = [
+                    'id',
+                    'status',
+                    'confirmed',
+                    'source',
+                    'email_addresses',
+                    'addresses',
+                    'notes',
+                    'custom_fields',
+                    'lists',
+                    'created_date',
+                    'modified_date',
+                    'source_details'
+                ];
+                foreach ($excluded_properties as $prop) {
+                    unset($contact_properties[$prop]);
+                }
+                $contact_properties = array_keys($contact_properties);
+
+                foreach ($other_components as $cid => $component) {
+                    $form['cc']['prop']['addl']['component_' . $cid] = [
+                        '#type' => 'select',
+                        '#title' => $component,
+                        '#options' => ['--' => '--'] + array_combine($contact_properties, $contact_properties),
+                        '#default_value' => (isset($defaults['addl_properties']['component_' . $cid]))
+                            ? $defaults['addl_properties']['component_' . $cid] : '--',
+                    ];
+                }
+            }
+
+            $form['#validate'][] = 'iflc_cc_webform_validate';
+            array_unshift($form['#submit'], 'iflc_cc_webform_submit');
+        } else {
+            $var = ['@link' => \Drupal\Core\Url::fromRoute('admin.config.services.cc.lists')->toString()];
+            $msg = t('Please load your <a href="@link">constant contact lists.</a>', $var);
+            $form['cc']['cc_lists']['#markup'] = $msg;
+        }
+    } else {
+        $note = t('An email component must exist to integrate with Constant Contact.');
+        $form['cc']['note'] = ['#markup' => $note];
+    }
+
+    $form['#attached']['css'][] = \Drupal::service('extension.list.module')->getPath('iflc_cc_webform') .
+        '/iflc_cc_webform.css';
+}
+
+/**
+ * Validation callback for the form, webform_configure_form.
+ */
+function iflc_cc_webform_validate($form, &$form_state)
+{
+    if ($form_state['values']['cc']['enable']) {
+        if (empty($form_state['values']['cc']['prop']['lists'])) {
+            \Drupal::messenger()->addError(t('Please select at least 1 constant contact list where the user will be subscribed to.'));
+        }
+
+        if (empty($form_state['values']['cc']['prop']['email_property'])) {
+            \Drupal::messenger()->addError(t('Please provide the main email component of this form.'));
+        }
+
+        // Transform lists into [id] => [list name] so we can reference the list
+        // name, and instead of printing the list IDs in the contact's note,
+        // we can print the list names.
+        if ($lists = \Drupal::state()->get('cc_lists', FALSE)) {
+            foreach ($form_state['values']['cc']['prop']['lists'] as $id => $value) {
+                $form_state['values']['cc']['prop']['lists'][$id] = $lists[$id];
+            }
+        }
+    }
+}
+
+/**
+ * Validation callback for the form, webform_configure_form.
+ */
+function iflc_cc_webform_submit($form, &$form_state)
+{
+    $node = &$form['#node'];
+
+    $node->webform['cc']['enable'] = $form_state['values']['cc']['enable'];
+    $node->webform['cc']['lists'] = $form_state['values']['cc']['prop']['lists'];
+    $node->webform['cc']['email_property'] = $form_state['values']['cc']['prop']['email_property'];
+    $node->webform['cc']['action_by'] = $form_state['values']['cc']['prop']['action_by'];
+
+    if (isset($form_state['values']['cc']['prop']['addl'])) {
+        foreach ($form_state['values']['cc']['prop']['addl'] as $component => $prop) {
+            $node->webform['cc']['addl_properties'][$component] = $prop;
+        }
+    }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ *
+ * Do not allow deletion of email_property component.
+ */
+function iflc_cc_webform_form_webform_component_delete_form_alter(&$form, &$form_state, $form_id)
+{
+    $node = $form_state['build_info']['args'][0];
+    $cc_config = $node->webform['cc'];
+    if ($cc_config['enable']) {
+        $component = $form_state['build_info']['args'][1];
+        if ($component['cid'] == $cc_config['email_property']) {
+            $form['description']['#markup'] = '<p>' . t('You cannot delete this email component since this form is integrated with Constant Contact. Disable Constant Contact or re-assign the email component for Constant Contact before deleting this component.') . '</p>';
+
+            unset($form['actions']['submit']);
+            unset($form['confirm']);
+        }
+    }
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ *
+ * Do not allow deletion of email_property component.
+ */
+function iflc_cc_webform_preprocess_webform_components_form(&$variables)
+{
+    $cc_config = $variables['form']['#node']->webform['cc'];
+    if ($cc_config['enable']) {
+        foreach ($variables['rows'] as $i => $row) {
+            if (isset($row['data-cid']) && $cc_config['email_property'] == $row['data-cid']) {
+
+                // Disable "Delete" link. We assume the 'Delete' link is
+                // the last column.
+                $last_column = end($row['data']);
+                // We verify whether we do have the 'Delete' column by checking for the
+                // 'webform-component-delete' class.
+                if (in_array('webform-component-delete', $last_column['class'])) {
+                    $key = key($row['data']);
+                }
+                // We have to check manually where the delete column is.
+                else {
+                    foreach ($row['data'] as $x => $column) {
+                        if (isset($column['class']) && in_array('webform-component-delete', $column['class'])) {
+                            $key = $x;
+                        }
+                    }
+                }
+
+                $variables['rows'][$i]['data'][$key]['data'] = '<span title="' .
+                    'Before deleting this component, disable Constant Contact ' .
+                    'integration or re-assign another email ' .
+                    'property for Constant Contact">Delete</span>';
+
+                break;
+            }
+        }
+    }
+}
+

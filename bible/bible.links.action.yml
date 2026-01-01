@@ -1,0 +1,15 @@
+bible.add_form:
+  title: 'Add Bible'
+  route_name: entity.bible.add_form
+  appears_on:
+    - entity.bible.collection
+bible.import_form:
+  title: 'Import Bible'
+  route_name: bible.import
+  appears_on:
+    - entity.bible.collection
+bible_note.add_form:
+  title: 'Add Bible Note'
+  route_name: entity.bible_note.add_form
+  appears_on:
+    - view.bible_notes.collection

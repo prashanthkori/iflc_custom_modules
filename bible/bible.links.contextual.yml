@@ -1,0 +1,10 @@
+entity.bible.edit_form:
+  route_name: entity.bible.edit_form
+  group: bible
+  title: 'Edit'
+
+entity.bible.delete_form:
+  route_name: entity.bible.delete_form
+  group: bible
+  title: 'Delete'
+  weight: 10

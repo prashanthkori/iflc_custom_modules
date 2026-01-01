@@ -1,0 +1,7 @@
+iflc_magazine.admin:
+  path: '/admin/content/iflc/magazine'
+  defaults:
+    _form: '\Drupal\iflc_magazine\Form\IflcMagazineForm'
+    _title: 'Insights Magazine Issuu Publication'
+  requirements:
+    _permission: 'administer site configuration'

@@ -1,0 +1,24 @@
+<div class="ministry-offer-block">
+  {% if product_image %}
+    <div class="ministry-offer-block__image">
+      {{ product_image }}
+    </div>
+  {% endif %}
+  {% if product_title %}
+    <h5 class="ministry-offer-block__title">
+      {% if product_link %}
+        <a href="{{ product_link }}">{{ product_title }}</a>
+      {% else %}
+        {{ product_title }}
+      {% endif %}
+    </h5>
+  {% endif %}
+  {% if product_description %}
+    <p class="ministry-offer-block__description">{{ product_description }}</p>
+  {% endif %}
+  {% if product_link %}
+    <div class="ministry-offer-block__button-wrapper">
+      <a href="{{ product_link }}" class="ministry-offer-block__button">{{ 'View Details'|t }}</a>
+    </div>
+  {% endif %}
+</div>

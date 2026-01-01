@@ -1,0 +1,7 @@
+name = IFLC Utility Functions
+description = Provides different generic helper and wrapper functions useful across different projects.
+package = Custom
+
+dependencies[] = webform_validation
+
+core = 7.x

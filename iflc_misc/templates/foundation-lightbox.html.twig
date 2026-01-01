@@ -1,0 +1,19 @@
+{#
+/**
+ * @file
+ * Foundation lightbox template.
+ *
+ * Available variables:
+ * - items: Field items array
+ * - images: Processed images array
+ * - options: Display options
+ * - entity: The entity being displayed
+ */
+#}
+<div class="foundation-lightbox">
+  {% for image in images %}
+    <div class="lightbox-item">
+      {{ image.thumbnail_lightbox|raw }}
+    </div>
+  {% endfor %}
+</div>

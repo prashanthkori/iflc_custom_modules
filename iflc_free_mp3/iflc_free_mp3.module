@@ -1,0 +1,166 @@
+<?php
+
+define('FREE_MP3_NID', 3170);
+
+/**
+ * Implements hook_menu().
+ */
+function iflc_free_mp3_menu() {
+  $items = [];
+
+  $items['admin/content/iflc/mp3'] = [
+    'title' => 'Free MP3',
+    'description' => 'Set the next month\'s free MP3',
+    'page callback' => 'drupal_get_form',
+    'page arguments' => ['iflc_free_mp3_admin'],
+    'access arguments' => ['administer nodes'],
+    'type' => MENU_NORMAL_ITEM,
+  ];
+
+  return $items;
+}
+
+/**
+ * IFLC Magazine Form callback
+ */
+function iflc_free_mp3_admin() {
+  $form = [];
+
+  // Replace variable_get() with Drupal 8+ equivalent configuration call
+  $config = \Drupal::config('iflc_free_mp3.settings');
+  $mp3 = $config->get('mp3') ?? [];
+
+  foreach (['mp3_0', 'mp3_1'] as $key => $fieldset_key) {
+
+    $form[$fieldset_key] = [
+      '#type' => 'fieldset',
+      '#title' => t('Free MP3 %1', ['%1' => $key + 1]),
+      '#collapsible' => FALSE,
+      '#collapsed' => FALSE,
+      '#parents' => [$fieldset_key],
+      '#tree' => TRUE,
+    ];
+
+    $form[$fieldset_key]['file'] = [
+      '#type' => 'textfield',
+      '#title' => t('Filename'),
+      '#default_value' => isset($mp3[$fieldset_key]['file']) ? $mp3[$fieldset_key]['file'] : '',
+      '#required' => TRUE,
+    ];
+
+    $form[$fieldset_key]['description'] = [
+      '#type' => 'text_format',
+      '#title' => t('Description'),
+      '#default_value' => isset($mp3[$fieldset_key]['description']) ? $mp3[$fieldset_key]['description']['value'] : '',
+      '#format' => isset($mp3[$fieldset_key]['description']) ? $mp3[$fieldset_key]['description']['format'] : 'filtered_html',
+      '#required' => TRUE,
+      '#weight' => 10,
+    ];
+  }
+
+  $form['mp3_0']['#description'] = t('This is the free MP3 for "odd" months: January, March, May, July, September, November');
+  $form['mp3_1']['#description'] = t('This is the free MP3 for "even" months: February, April, June, August, October, December');
+
+  $form['#submit'][] = 'iflc_free_mp3_form_submit';
+
+  return system_settings_form($form);
+}
+
+/**
+ * Submit callback for IFLC Free MP3 Configuration Form.
+ */
+function iflc_free_mp3_form_submit($form, &$form_state) {
+  $array = [];
+
+  foreach (['mp3_0', 'mp3_1'] as $fieldset_key) {
+    $file = $form_state['values'][$fieldset_key]['file'];
+    $description = $form_state['values'][$fieldset_key]['description'];
+
+    $array[$fieldset_key] = [
+      'file' => $file,
+      'description' => $description,
+    ];
+  }
+
+  // Replace variable_set() with configuration save
+  \Drupal::service('config.factory')->getEditable('iflc_free_mp3.settings')
+    ->set('mp3', $array)
+    ->save();
+}
+
+/**
+ * Implements hook_node_view().
+ */
+function iflc_free_mp3_node_view(array &$build, \Drupal\node\NodeInterface $node, $view_mode, $langcode) {
+  if ($node->id() == 3170) {
+    $info = _get_free_mp3_info();
+
+    $mp3_description = '<p><strong>' . date('F Y') . ' Free mp3</strong></p>';
+    $mp3_description .= check_markup($info['description']['value'], $info['description']['format']);
+
+    $build['body'][0]['#markup'] = $mp3_description;
+  }
+}
+
+function _iflc_free_mp3_confirmation() {
+  $info = _get_free_mp3_info();
+
+  $mp3_description = '<p><strong>' . date('F Y') . ' Free mp3</strong></p>';
+  $mp3_description .= check_markup($info['description']['value'], $info['description']['format']);
+
+  $confirmation = $mp3_description;
+  $confirmation .= '<h4>Thank you for submitting your request</h4>';
+  $confirmation .= '<p><a href="' . $info['mp3'] . '">Download mp3</a></p>';
+
+  return $confirmation;
+}
+
+function _get_free_mp3_info() {
+  $month = (date("n") + 1) % 2;
+
+  // Replace variable_get() with config call
+  $mp3 = \Drupal::config('iflc_free_mp3.settings')->get('mp3') ?? [];
+
+  // Set default values in case variables are not set
+  $mp3_url = '#';
+  $description = [
+    'value' => 'No MP3',
+    'format' => 'plain_text',
+  ];
+
+  // If a filename and description are specified for this month, redeclare the variables.
+  if (isset($mp3['mp3_' . $month]['file'])) {
+    $mp3_url = 'https://www.iflcfileserver.com/lifetrac-download.php?file=' . $mp3['mp3_' . $month]['file'];
+  }
+
+  if (isset($mp3['mp3_' . $month]['description'])) {
+    $description = $mp3['mp3_' . $month]['description'];
+  }
+
+  return [
+    'mp3' => $mp3_url,
+    'description' => $description,
+  ];
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+function iflc_free_mp3_form_webform_node_form_alter(&$form, \Drupal\Core\Form\FormStateInterface $form_state, $form_id) {
+  if (FREE_MP3_NID == $form['#entity']->nid) {
+    $form['body']['#disabled'] = TRUE;
+    $form['body'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['#default_value'] = 'Modify content for ' .
+      'this webform in Content > Insight for Living Canada > Free MP3.';
+  }
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function iflc_free_mp3_form_webform_configure_form_alter(&$form, \Drupal\Core\Form\FormStateInterface $form_state, $form_id) {
+  if (FREE_MP3_NID == $form['#node']->nid) {
+    $form['submission']['confirmation']['#disabled'] = TRUE;
+    $form['submission']['confirmation']['#default_value'] = 'Modify content ' .
+      'for this webform in Content > Insight for Living Canada > Free MP3.';
+  }
+}

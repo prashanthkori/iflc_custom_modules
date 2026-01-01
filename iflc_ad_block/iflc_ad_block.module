@@ -1,0 +1,247 @@
+<?php
+/**
+ * @file
+ *   Integrates "Ad blocks" in blocks created by the block.module
+ */
+
+/**
+ * Implements hook_form_alter().
+ */
+function iflc_ad_block_form_alter(&$form, \Drupal\Core\Form\FormStateInterface &$form_state, $form_id) {
+  // block_admin_configure is the form_id when you edit a block.
+  if ('block_add_block_form' == $form_id || 'block_admin_configure' == $form_id) {
+    $delta = $form['delta']['#value'];
+
+    if ('block' == $form['module']['#value']) {
+      // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// $current_image = variable_get('iflc_ad_block_' . $delta . '_img', FALSE);
+
+
+      // For readability purposes, set a variable.
+      // This block is an ad if there is an iflc_ad_block image for it.
+      $ad = ($current_image) ? TRUE : FALSE;
+
+      $form['settings']['iflc_ad_block'] = array(
+        '#type' => 'fieldset',
+        '#title' => t('Is this an ad?'),
+        '#description' => t('Flags this block as an ad. An ad block is styled consistently but differently from the non-ads. Ads do not display block titles and have a custom image for the background.'),
+        '#collapsible' => TRUE,
+        '#collapsed' => !$ad,
+        '#parents' => array('iflc_ad_block'),
+        '#tree' => TRUE,
+      );
+
+      $form['settings']['iflc_ad_block']['flag'] = array(
+        '#type' => 'checkbox',
+        '#title' => t('This block is an ad.'),
+        '#default_value' => $ad,
+        '#weight' => -5,
+      );
+
+      $temp_form = array();
+      $temp_form['field_image'] = _retrieve_field_image_element($form, $form_state);
+      $temp_form['field_image'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['#upload_location'] = 'public://ad_blocks';
+
+      // When user uploads an image, this form is rebuilt. Retrieve the image
+      // uploaded if there is one and set it as the default image.
+      $default_value = $temp_form['field_image'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['#default_value'];
+      if (isset($form_state['values'])) {
+        $default_value = $form_state['values']['iflc_ad_block']['img'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED];
+      }
+      elseif ($current_image) {
+        $default_value = $current_image;
+      }
+
+      $form['settings']['iflc_ad_block']['img'] = $temp_form['field_image'];
+      $form['settings']['iflc_ad_block']['img'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['#title'] = t('Background Image');
+      $form['settings']['iflc_ad_block']['img'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['#default_value'] = $default_value;
+
+      // Only show and require this field if this is an ad.
+      $form['settings']['iflc_ad_block']['img'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['#states'] = array(
+        'visible' => array(
+          ':input[name="iflc_ad_block[flag]"]' => array('checked' => TRUE),
+        ),
+        'required' => array(
+          ':input[name="iflc_ad_block[flag]"]' => array('checked' => TRUE),
+        ),
+      );
+      // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// $form['settings']['iflc_ad_block']['url'] = [
+//         '#type' => 'textfield',
+//         '#title' => t('URL'),
+//         '#default_value' => variable_get('iflc_ad_block_' . $delta . '_url', '')
+//       ];
+
+
+      $form['#validate'][] = 'iflc_ad_block_validate';
+      $form['#submit'][] = 'iflc_ad_block_submit';
+    }
+  }
+  elseif ('block_custom_block_delete' == $form_id) {
+    $form['#submit'][] = 'iflc_ad_block_delete';
+  }
+}
+
+/**
+ * Validation callback for block forms.
+ *
+ * Require the image field if the block is flagged as an ad.
+ */
+function iflc_ad_block_validate($form, &$form_state) {
+  if ($form_state['values']['iflc_ad_block']['flag']) {
+    // Image is required.
+    if (!$form_state['values']['iflc_ad_block']['img'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0]['fid']) {
+      form_set_error('iflc_ad_block', t('Background image is required if this is set to be an ad block.'));
+    }
+  }
+}
+
+/**
+ * Submit callback for block forms.
+ *
+ * This is executed only when the user submits the form; This is not executed
+ * when user uploads an image.
+ */
+function iflc_ad_block_submit($form, &$form_state) {
+  $delta = $form_state['values']['delta'];
+
+  if ($form_state['values']['iflc_ad_block']['flag']) {
+    $submitted_image = $form_state['values']['iflc_ad_block']['img'][\Drupal\Core\Language\Language::LANGCODE_NOT_SPECIFIED][0];
+    $url = $form_state['values']['iflc_ad_block']['url'];
+
+    // Set the URL
+    // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// variable_set('iflc_ad_block_' . $delta . '_url', $url);
+
+
+    if (isset($submitted_image['fid']) && 0 != $submitted_image['fid']) {
+      // Get old image / currently saved image
+      // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// $current_image = variable_get('iflc_ad_block_' . $delta . '_img', FALSE);
+
+      $save_the_image = FALSE;
+
+      // If the image set on the database and the image being submitted are
+      // different, then remove the old image and save the new image being
+      // submitted.
+      if ($current_image) {
+        if ($submitted_image['fid'] != $current_image['fid']) {
+          _delete_block_file_permanently($current_image['fid'], 'block', $delta);
+          $save_the_image = TRUE;
+        }
+      }
+      // Save the submitted image if there is no image for this block yet.
+      else {
+        $save_the_image = TRUE;
+      }
+
+      if ($save_the_image) {
+        _save_block_file_permanently($submitted_image['fid'], 'block', $delta);
+        // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// variable_set('iflc_ad_block_' . $delta . '_img', $submitted_image);
+
+      }
+    }
+  }
+  else {
+    _delete_iflc_ad_block($delta);
+  }
+}
+
+/**
+ * Submit callback for block_custom_block_delete.
+ */
+function iflc_ad_block_delete($form, &$form_state) {
+  $delta = $form_state['build_info']['args'][1];
+  _delete_iflc_ad_block($delta);
+}
+
+/**
+ * Helper function that deletes ad blocks in the variables db table.
+ */
+function _delete_iflc_ad_block($delta) {
+  // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// if ($image = variable_get('iflc_ad_block_' . $delta . '_img', FALSE)) {
+//     _delete_block_file_permanently($image['fid'], 'block', $delta);
+//     // @FIXME
+// // // @FIXME
+// // // The correct configuration object could not be determined. You'll need to
+// // // rewrite this call manually.
+// // variable_del('iflc_ad_block_' . $delta . '_img');
+// 
+//   }
+
+}
+
+/**
+ * Implement template_preprocess_block().
+ */
+function iflc_ad_block_preprocess_block(&$vars) {
+  // Ad blocks are custom blocks created through the blocks administration
+  // page. Therefore, the module these ad blocks will be under is 'block'
+  if ($vars['is_front'] && 'block' == $vars['block']->module) {
+    $delta = $vars['block']->delta;
+    // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// $product_image = variable_get('iflc_ad_block_' . $delta . '_img', FALSE);
+
+    // @FIXME
+// // @FIXME
+// // The correct configuration object could not be determined. You'll need to
+// // rewrite this call manually.
+// $product_link = variable_get('iflc_ad_block_' . $delta . '_url', FALSE);
+
+
+    if ($product_image && $product_link) {
+      $product_image_file = file_load($product_image['fid']);
+      $img = '<img src="' . file_create_url($product_image_file->uri) . '" class="Campaign__image">';
+
+      $vars['content_classes'][] = 'Campaign';
+      // @FIXME
+// l() expects a Url object, created from a route name or external URI.
+// $vars['content'] = l($img, $product_link, [
+//         'html' => TRUE,
+//         'attributes' => [
+//           'target' => '_blank',
+//           'class' => [ 'Campaign__link' ]
+//         ],
+//       ]) . $vars['content'];
+
+
+      return;
+    }
+
+    if ($product_image) {
+      $product_image_file = file_load($product_image['fid']);
+      $style = '';
+
+      if (isset($vars['content_attributes_array']['style'])) {
+        $style = $vars['content_attributes_array']['style'] . ';';
+      }
+
+      $vars['content_attributes_array'] = [
+        'style' => $style . 'background-image: url(' . file_create_url($product_image_file->uri) . ');',
+      ];
+    }
+  }
+}

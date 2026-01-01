@@ -1,0 +1,7 @@
+name: 'IFLC Ad Blocks'
+description: 'Flags certain blocks as "Ads"'
+package: Custom
+core_version_requirement: ^8 || ^9 || ^10
+dependencies:
+  iflc_utilities: 'iflc_utilities:iflc_utilities'
+type: module

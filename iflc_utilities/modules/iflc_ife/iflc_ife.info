@@ -1,0 +1,6 @@
+name = Inline form errors
+description = Very similar to the ife module without the configuration and the markup is based on Foundation.
+package = Custom
+core = 7.x
+
+dependencies[] = iflc_utilities

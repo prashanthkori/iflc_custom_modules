@@ -1,0 +1,57 @@
+bible.read:
+  path: '/bible/{book}/{chapter}'
+  defaults:
+    _controller: '\Drupal\bible\Controller\BibleController::read'
+    _title: 'Read the Bible'
+    book: 'GEN'
+    chapter: 1
+  requirements:
+    _permission: 'access content'
+    book: '^[A-Z0-9]{3}$'
+    chapter: '\d+'
+
+# @todo The /bible/add entity route is going to do this
+bible.import:
+  path: '/admin/content/bible/import'
+  defaults:
+    _form: '\Drupal\bible\Form\BibleImportForm'
+    _title: 'Import Bible'
+  requirements:
+    _permission: 'administer bible imports'
+
+# Settings
+bible.menu_block_page:
+  path: '/admin/structure/bible'
+  defaults:
+    _controller: '\Drupal\system\Controller\SystemController::systemAdminMenuBlockPage'
+    _title: 'Bible settings'
+  requirements:
+    _permission: 'administer bible'
+entity.bible.settings:
+  path: 'admin/structure/bible/bibles'
+  defaults:
+    _form: '\Drupal\bible\Form\BibleSettingsForm'
+    _title: 'Bible'
+  requirements:
+    _permission: 'administer bible'
+entity.bible_book.settings:
+  path: 'admin/structure/bible/books'
+  defaults:
+    _form: '\Drupal\bible\Form\BibleSettingsForm'
+    _title: 'Bible Book'
+  requirements:
+    _permission: 'administer bible'
+entity.bible_verse.settings:
+  path: 'admin/structure/bible/verses'
+  defaults:
+    _form: '\Drupal\bible\Form\BibleSettingsForm'
+    _title: 'Bible Verse'
+  requirements:
+    _permission: 'administer bible'
+entity.bible_note.settings:
+  path: 'admin/structure/bible/notes'
+  defaults:
+    _form: '\Drupal\bible\Form\BibleSettingsForm'
+    _title: 'Bible Notes'
+  requirements:
+    _permission: 'administer bible'

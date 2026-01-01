@@ -1,0 +1,12 @@
+<?php
+
+/**
+ * Implementation of hook_views_api()
+ */
+function iflc_employment_views_api()
+{
+    return [
+        'api' => 3.0,
+        'path' => drupal_get_path('module', 'iflc_employment') . '/views',
+    ];
+}

@@ -1,0 +1,14 @@
+name = IFLC Sign-ups
+description = Handles post-sign-up tasks and adjusts Mailchimp sign up forms designs.
+package = Custom
+dependencies[] = webform
+dependencies[] = facebook_tracking_pixel
+dependencies[] = iflc_mailchimp
+dependencies[] = iflc_misc
+dependencies[] = iflc_ga
+dependencies[] = iflc_free_mp3
+dependencies[] = iflc_footer_tag
+
+scripts[] = js/iflc_sign_ups.js
+
+core = 7.x

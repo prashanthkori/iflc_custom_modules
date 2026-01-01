@@ -1,0 +1,5 @@
+name = IFLC Links Field
+description = Create an iflc_links field which will consist of a label and an href. An example use of this would be in the events node.
+package = Custom
+dependencies[] = iflc_misc
+core = 7.x

@@ -1,0 +1,7 @@
+name: 'IFLC Footer Tags'
+description: 'This sets up footer tags in the resource pages. An example of a footer tag are the "Sign-up" Call-To-Action below every resource.'
+package: Custom
+dependencies:
+  iflc_ga: 'iflc_ga:iflc_ga'
+core_version_requirement: ^8 || ^9 || ^10
+type: module

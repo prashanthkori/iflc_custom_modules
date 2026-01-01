@@ -1,0 +1,7 @@
+iflc_soundcloud.settings:
+  path: "/admin/config/services/soundcloud"
+  defaults:
+    _form: '\Drupal\iflc_soundcloud\Form\SoundCloudSettingsForm'
+    _title: "SoundCloud"
+  requirements:
+    _permission: "administer site configuration"

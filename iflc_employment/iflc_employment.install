@@ -1,0 +1,104 @@
+<?php
+
+/**
+ * Implements hook_install().
+ */
+function iflc_employment_install()
+{
+    // We need to instantiate the t() function as it’s not available in the
+    // installation phase.
+    $t = 't';
+
+    $content_type = [
+        'type'          => 'iflc_employment',
+        'name'          => $t('Employment Opportunity'),
+        'description'   => $t('Post a job opening'),
+        'title_label'   => $t('Position title'),
+        'base'          => 'node_content',
+        'custom'        => true,
+    ];
+
+    $node_type = node_type_set_defaults($content_type);
+    node_add_body_field($node_type);
+    node_type_save($node_type);
+
+    $instances = [
+        'iflc_employment_file'  => [
+            'field_name'   => 'iflc_pdf',
+            'label'        => $t('Position PDF'),
+            'required'     => true,
+            'settings' => [
+                'file_directory' => 'employment',
+                'file_extensions' => 'pdf',
+                'title_field' => '',
+                'max_filesize' => '10MB'
+            ],
+            'widget' => [
+                  'type' => 'file_generic',
+                  'weight' => -4,
+            ],
+            'display' => [
+                'default' => [
+                    'type' => 'file_default',
+                    'weight' => 10
+                ],
+                'teaser' => [
+                    'type' => 'file_default',
+                    'weight' => 10,
+                    'label' => 'hidden'
+                ]
+            ]
+        ],
+    ];
+
+    foreach ($instances as $instance) { // Loop through our instances
+        $instance['bundle'] = 'iflc_employment';
+        $instance['entity_type'] = 'node';
+
+        // @FIXME
+// Fields and field instances are now exportable configuration entities, and
+// the Field Info API has been removed.
+// 
+// 
+// @see https://www.drupal.org/node/2012896
+// field_create_instance($instance);
+
+    }
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function iflc_employment_uninstall()
+{
+    $query = 'SELECT nid ';
+    $query .= 'FROM {node} ';
+    $query .= 'WHERE {node}.type = :type ';
+
+    $result = \Drupal::database()->query($query, array(':type'   => 'iflc_employment'));
+
+    $nids = [];
+
+    foreach ($result as $row) {
+        $nids[] = $row->nid;
+    }
+
+    node_delete_multiple($nids);
+
+    $instances = field_info_instances('node', 'iflc_employment');
+
+    foreach ($instances as $field_name => $instance) {
+        // @FIXME
+// Fields and field instances are now exportable configuration entities, and
+// the Field Info API has been removed.
+// 
+// 
+// @see https://www.drupal.org/node/2012896
+// field_delete_instance($instance, FALSE);
+
+    }
+
+    node_type_delete('iflc_employment');
+
+    field_purge_batch(1000);
+}

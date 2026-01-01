@@ -1,0 +1,3 @@
+default_bible: '1'
+importer:
+  github_repository: 'dieuwedeboer/bible-context'

@@ -1,0 +1,19 @@
+name: IFLC Site Customizations
+type: module
+description: 'Provides different customizations such as custom blocks.'
+package: Custom
+dependencies:
+  - iflc_resource_library:iflc_resource_library
+  - iflc_broadcasts:iflc_broadcasts
+  - iflc_utilities:iflc_utilities
+  - iflc_soundcloud:iflc_soundcloud
+  - iflc_soundcloud_helper:iflc_soundcloud_helper
+  - iflc_html_title:iflc_html_title
+  - field_group:field_group
+  - block:block
+  - menu_ui:menu_ui
+  - path:path
+  - file:file
+  - image:image
+  - views:views
+core_version_requirement: ^10

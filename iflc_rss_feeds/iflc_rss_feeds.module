@@ -1,0 +1,638 @@
+<?php
+/**
+ * @file
+ * Alterations to different feeds created by the site.
+ *
+ * Our feeds are created through Views and are programmatically altered in
+ * this module.
+ */
+
+define('BLUBRRY_STATS_REDIRECT', 'https://media.blubrry.com/insightforliving/');
+
+/**
+ * Gets the real index for an RSS element.
+ *
+ * We assume the element is located in this index of $vars['row']->elements
+ * as seen in views_plugin_row_rss_fields->render(). But we confirm that here
+ * by actually checking that that is indeed the case.
+ *
+ * @param int $index
+ *  The index that we assume the rss element is in.
+ * @param string $key
+ *  The key/tag name of the RSS element.
+ * @param array $row
+ *  The row values for the RSS item. This contains the different RSS elements.
+ *
+ */
+function _iflc_get_rss_element_index($index, $key, $row)
+{
+    if (isset($row->elements[$index]) && $key == $row->elements[$index]['key']) {
+        return $index;
+    }
+    // Fallback in case we accessed the incorrect index (for cases when the
+    // module changes and the order of the elements change.)
+    else {
+        foreach ($row->elements as $index => $element) {
+            if ($key == $element['key']) {
+                return $index;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Implements template_preprocess_views_view_row_rss().
+ */
+function iflc_rss_feeds_preprocess_views_view_row_rss(&$vars)
+{
+    $view = $vars['view'];
+
+    // Undo double-encoding.
+    $vars['title'] = str_replace('&amp;', '&', $vars['title']);
+
+    // These RSS feeds have a unique format and have their own function.
+    $views = array(
+    'rss_feeds_paws_tales',
+    'rss_feeds_audio_resources',
+  );
+
+
+    if (in_array($view->name, $views)) {
+        $function = __FUNCTION__ . '_' . $view->name;
+        $function($vars);
+    }
+    // The rest of the RSS feeds we assume to be RSS feeds containing
+    // different resources. Every resource type has a consistent format with
+    // little distinct details.
+    else {
+        _remove_unnecessary_rss_elements($vars);
+
+        // We are not using _get_data_of_rss_row since this RSS is rendering the
+        // content whereas RSS of daily broadcasts and paws and tales are returning
+        // fields. This data is not available to 'rss_feeds_paws_tales' and
+        // 'rss_feeds_audio_resources' since they are returning fields. At the same
+        // time, the data retrieved in _get_data_of_rss_row is not available for
+        // this view since they are rendering a content using the RSS view mode.
+        // We are using the RSS view mode instead of displaying specific fields
+        // since this view encompasses multiple node types with unique fields.
+        $node = $view->style_plugin->row_plugin->nodes[$vars['row']->nid];
+
+        $node_types = array('article', 'audio', 'video');
+        if (in_array($node->type, $node_types)) {
+            $function = '_alter_' . $node->type . '_rss_elements';
+            $function($vars, $node);
+        }
+        $vars['item_elements'] = format_xml_elements($vars['row']->elements);
+    }
+}
+
+function _alter_audio_rss_elements(&$vars, $node)
+{
+    $node_wrapper = entity_metadata_wrapper('node', $node);
+
+    $more_info = array();
+
+    // Some broadcast do not have series.  E.g. broadcast/special-broadcast/BPRD11
+    $series_tid = false;
+    if ($series = $node_wrapper->field_broadcast_series->value()) {
+        $series_tid = $series->tid;
+    }
+
+    $first_arg = $vars['view']->args[0];
+
+    // For RSS feeds that are not from taxonomy/term/[broadcast_series_id]/feed,
+    // add a "From the series XX' sentence.
+    $broadcast_series_feed = 'taxonomy_term' ==  $vars['view']->name && $first_arg == $series_tid;
+    if ($series_tid && !$broadcast_series_feed) {
+        // @FIXME
+// l() expects a Url object, created from a route name or external URI.
+// $more_info[] = t('From the series ') . l($series->name, 'taxonomy/term/' . $series_tid) . '.';
+
+    }
+
+    // For taxonomy/term/6/feed and taxonomy/term/7/feed, add an enclosure
+    // element since these are feeds used for podcasting.
+    if ('taxonomy_term' == $vars['view']->name && in_array($first_arg, array(6, 7))) {
+        _add_enclosure_element($vars, $node);
+        $ios_elements = _retrieve_ios_elements($node);
+        $vars['row']->elements = array_merge($ios_elements, $vars['row']->elements);
+    }
+    // For everything else, add sentence "Listen to the broadcast."
+    else {
+        $t_args = array('@broadcast-link' => $vars['link']);
+        $more_info[] = t('Listen to the <a href="@broadcast-link">broadcast</a>.', $t_args);
+    }
+
+    $vars['row']->description .= implode('<br />', $more_info);
+    $vars['description'] = \Drupal\Component\Utility\Html::escape($vars['row']->description);
+}
+
+function _alter_video_rss_elements(&$vars, $node)
+{
+    $node_wrapper = entity_metadata_wrapper('node', $node);
+
+    $more_info = array();
+    $series_tid = $node_wrapper->field_video_series->getIdentifier();
+    $series = $node_wrapper->field_video_series->name->value();
+    $first_arg = $vars['view']->args[0];
+
+    // For RSS feeds that are not from taxonomy/term/[video_series_id]/feed,
+    // add a "From the series XX' sentence.
+    $video_series_feed = 'taxonomy_term' ==  $vars['view']->name && $first_arg == $series_tid;
+    if (!$video_series_feed) {
+        // @FIXME
+// l() expects a Url object, created from a route name or external URI.
+// $more_info[] = t('From the series ') . l($series, 'taxonomy/term/' . $series_tid) . '.';
+
+    }
+
+    $t_args = array('@video-link' => $vars['link']);
+    $more_info[] = t('Watch the <a href="@video-link">video</a>.', $t_args);
+
+    $vars['row']->description .= implode('<br />', $more_info);
+    $vars['description'] = \Drupal\Component\Utility\Html::escape($vars['row']->description);
+
+    $ios = _retrieve_ios_elements($node);
+    $current = $vars['row']->elements;
+    $vars['row']->elements = array_merge($ios, $current);
+}
+
+/**
+ * Implements preprocess function for rss_feeds_paws_tales.
+ */
+function iflc_rss_feeds_preprocess_views_view_row_rss_rss_feeds_paws_tales(&$vars)
+{
+    _remove_unnecessary_rss_elements($vars);
+
+    list($nid, $title) = explode('|', $vars['title']);
+    $vars['title'] = $title;
+
+    $track = _grab_paws_audio_url($nid, 'feed');
+    $audio_url = $track['audio_url'];
+    $length = $track['length'];
+
+    $current_row = _get_data_of_rss_row($vars);
+
+    $enclosure = _retrieve_enclosure_element_array($audio_url, $length);
+    $ios = _retrieve_ios_elements($current_row['node']);
+
+    // GUID has to be a "working" audio URL since our iOS app needs it.
+    $guid_index = _iflc_get_rss_element_index(2, 'guid', $vars['row']);
+    $vars['row']->elements[$guid_index]['value'] = 'http://iflcfileserver.com' .
+      '/paws-tales/pnt' . date('Ymd', $current_row['data']->node_created);
+
+    $current = $vars['row']->elements;
+    $vars['row']->elements = array_merge($ios, [$enclosure], $current);
+    $vars['item_elements'] = format_xml_elements($vars['row']->elements);
+}
+
+/**
+ * Helper function to get the current row data and node object.
+ *
+ * This is used by views that are displaying fields and has an nid field. This
+ * cannot be used by other format / styles like "Content" which displays each
+ * result by rendering the specified view mode of a node .
+ */
+function _get_data_of_rss_row($vars)
+{
+    // $vars['id'] is the row number and we can use it to identify what row we
+    // are currently in. It starts at 1 instead of 0 so we have to adjust.
+    // $vars['id'] is initially set in template_preprocess() and is used for
+    // zebra striping of rows.
+    $index = $vars['id']-1;
+    $row = $vars['view']->result[$index];
+
+    return ['data' => $row, 'node' => $row->_field_data['nid']['entity']];
+}
+
+/**
+ * Implements preprocess function for rss_feeds_audio_resources.
+ *
+ * Each daily broadcast has 2 or 3 parts and a message mate. Each part and
+ * individual message mate should be an RSS item.
+ * See iflc_rss_feeds_preprocess_views_view_row_rss().
+ *
+ * Each row that goes through this preprocess hook is a field_date value. That
+ * means, multiple rows can refer to the same broadcast.
+ */
+function iflc_rss_feeds_preprocess_views_view_row_rss_rss_feeds_audio_resources(&$vars)
+{
+    // Provide pubDate element so we can alter it later to follow the
+    // airing-date of the broadcast.
+    $pubdate_index = _iflc_get_rss_element_index(0, 'pubDate', $vars['row']);
+    $pubdate_element = $vars['row']->elements[$pubdate_index];
+
+    // Provide guid element so we can alter it to use the soundcloud URL instead.
+    // GUIDs are used by RSS readers to check whether the RSS item is
+    // new. Since the GUID has to be unique and broadcasts can be repeated,
+    // broadcast-code, permalink, or nid are not good options as GUIDs.
+    $guid_index = _iflc_get_rss_element_index(2, 'guid', $vars['row']);
+    $guid_element = $vars['row']->elements[$guid_index];
+
+    // Prepare broadcast title: Add a comma to the title if the last character
+    // is not a punctuation mark. This is for the audio broadcast items.
+    $broadcast_title = _append_part_num_to_title_prep($vars['title']);
+
+    // Prepare default values of each RSS item.
+    $item = array(
+    'link' => $vars['link'],
+    // @todo completely convert description to plaintext.
+    // We are using itunes:summary because "<description> is NOT suppose to be
+    // used for HTML data" even if we wrap it with CDATA. As mentioned in MDN,
+    //  "Do not put anything but plain text into the RSS <description> element.
+    //  Although it has become common practice to abuse the RSS <description>
+    //  element and put non-plain text data in it. It is not actually allowed."
+    // https://developer.mozilla.org/en-US/docs/Web/RSS/Article/
+    // Why_RSS_Content_Module_is_Popular_-_Including_HTML_Contents
+    //
+    // itunes:summary on the other hand allows for HTML data as long as it is
+    // wrapped in CDATA.
+    // http://www.apple.com/ca/itunes/podcasts/specs.html
+    // _clean_up_rss_description($row->field_body_1[0]['rendered']['#markup']),
+    'description' => '<![CDATA[' . $vars['row']->description . ']]>',
+    // itunes:summary tag is added through the template:
+    // views-view-row-rss--rss-feeds-audio-resources.tpl.php
+    'itunes_summary' => '<![CDATA[' . $vars['row']->description . ']]>',
+  );
+
+    $items = array();
+
+    $current_row = _get_data_of_rss_row($vars);
+    $row = $current_row['data'];
+    $node = $current_row['node'];
+
+    $node_wrapper = entity_metadata_wrapper('node', $node);
+    $dates = $node_wrapper->field_date->value();
+
+    $date_delta = intval($row->field_data_field_date_delta);
+    $date = $dates[$date_delta];
+
+    // Grab Part #. We cannot assume that it simply starts with Part 1 since
+    // we might be dealing with the 2nd date range of the broadcast; we might be
+    // dealing with Part 2 or Part 3. (see comment of this function)
+    $part = 1;
+    // If it is not the first date-range, let's manually count how many parts has
+    // passed until the date-delta we are currently dealing with. This does
+    // not assume that broadcasts would have a maximum of 2 date ranges and it
+    // also does not assume that broadcasts would have a maximum of 3 parts.
+    // This allows flexibility in setting the dates of the broadcast.
+    $part_1 = $date_delta === 0;
+    if (!$part_1) {
+        for ($x = 0 ; $x < $date_delta; $x++) {
+            $range = $dates[$x];
+            $begin = new DateTime($range['value'], new DateTimeZone($range['timezone']));
+            $end = new DateTime(_get_end_date($range), new DateTimeZone($range['timezone']));
+
+            // Modify $end since DatePeriod is not end-date inclusive.
+            $end->modify('+1 day');
+
+            $interval = DateInterval::createFromDateString('1 day');
+            $period = new DatePeriod($begin, $interval, $end);
+
+            foreach ($period as $dt) {
+                // The admin backend allows users to select multiple date ranges.
+                // Through multiple date ranges, they can set actual on-air dates that do
+                // not include weekends. However, we will still check whether
+                // the day is a weekend in case the content creator set a date
+                // range that included weekends.
+                if (!in_array($dt->format('w'), [0,6])) {
+                    $part++;
+                }
+            }
+        }
+    }
+
+    // Prepare other parameters for getting broadcasts based on date-range.
+    $begin = new DateTime($date['value'], new DateTimeZone($date['timezone']));
+    $end = new DateTime(_get_end_date($date), new DateTimeZone($date['timezone']));
+    $broadcasts = _get_broadcast_info($begin, $end, $node, $part, 'rss');
+
+
+    end($broadcasts['#parts']);
+    while ($key = key($broadcasts['#parts'])) {
+        $broadcast = $broadcasts['#parts'][$key];
+
+        // Do not print future broadcasts
+        if ($broadcast['available']) {
+            $item['title'] = $broadcast_title . ' Part ' . $key;
+
+            // Prepend blubrry.com to mp3 link so that RSS stats will be redirected
+            // to blubrry.com.
+            $audio_url = BLUBRRY_STATS_REDIRECT
+              . str_replace('http://', 'https://', $broadcast['audio_url']);
+            $length = $broadcast['length'];
+            $enclosure_element = _retrieve_enclosure_element_array($audio_url, $length);
+
+            $pubdate_element['value'] = $broadcast['datetime_object']->format(DateTime::RFC2822);
+            $guid_element['value'] = $audio_url;
+
+            $xml_elements = array_merge(_retrieve_ios_elements($node), [
+        $enclosure_element,
+        $pubdate_element,
+        $guid_element,
+      ]);
+
+            $item_elements = format_xml_elements($xml_elements);
+            $item['item_elements'] = $item_elements;
+            $items[] = $item;
+        }
+
+        prev($broadcasts['#parts']);
+    }
+
+    $print_message_mate = 'feeds_with_message_mates' == $vars['view']->current_display;
+    if ($part_1 && $print_message_mate) {
+        $node_wrapper = entity_metadata_wrapper('node', $node);
+        if ($message_mate = $node_wrapper->field_message_mate->value()) {
+            $item['title'] = t('STS Study: ') . $vars['title'];
+
+            $url = file_create_url($message_mate['uri']);
+            $length = $message_mate['filesize'];
+            $type = 'application/pdf';
+            $enclosure_element = _retrieve_enclosure_element_array($url, $length, $type);
+
+            $guid_element['value'] = $url;
+
+            $item_elements = format_xml_elements(array(
+        $enclosure_element,
+        $pubdate_element,
+        $guid_element,
+      ));
+
+            $item['item_elements'] = $item_elements;
+            $items[] = $item;
+        }
+    }
+
+    $vars['items'] = $items;
+}
+
+/**
+ * Remove 'comments' and 'dc:creator' of the RSS item.
+ */
+function _remove_unnecessary_rss_elements(&$vars)
+{
+    $comments_index = _iflc_get_rss_element_index(3, 'comments', $vars['row']);
+    if ($comments_index) {
+        unset($vars['row']->elements[$comments_index]);
+    }
+
+    $dc_creator_index = _iflc_get_rss_element_index(1, 'dc:creator', $vars['row']);
+    unset($vars['row']->elements[$dc_creator_index]);
+}
+
+/**
+ * Add media enclosure and alter guid value to the audio url.
+ *
+ * Daily broadcasts do not use this function.
+ */
+function _add_enclosure_element(&$vars, $node)
+{
+    $soundcloud_url = _get_soundcloud_track_permalink($node, date('Ymd', $node->created));
+    $message = _get_soundcloud_mp3_info($soundcloud_url);
+
+    // Prepend blubrry.com to mp3 link so that RSS stats will be redirected
+    // to blubrry.com.
+    $audio_url = BLUBRRY_STATS_REDIRECT
+      . str_replace('http://', 'https://', $message['audio_url']);
+      \Drupal::logger('iflc_rss_add_enclosure_element')->notice('Generated Audio URL: @url', ['@url' => $audio_url]);
+      
+    $length = $message['length'];
+    $guid_index = _iflc_get_rss_element_index(2, 'guid', $vars['row']);
+
+    // GUID has to be an audio URL since our iOS app needs it to be able
+    // to play the audio in the app.
+    $vars['row']->elements[$guid_index]['value'] = $audio_url;
+    $node_wrapper = entity_metadata_wrapper('node', $node);
+    $series = $node_wrapper->field_broadcast_series->value();
+    if ($series->tid == LIFETRAC_AUDIO_TID) {
+        // We need the GUID to be unique. The SoundCloud URL for LifeTracs is based
+        // on the LifeTrac code so using it will not make our GUID unique. Use an
+        // iflcfileserver.com link instead which is based on the date it is airing.
+        // However, this means that we still have to upload LifeTrac audio to
+        // iflcfileserver.com.
+        $vars['row']->elements[$guid_index]['value'] = 'http://iflcfileserver.com' .
+      '/lifetrac/lt' . date('Ymd', $node->created);
+    }
+
+    $enclosure_element = _retrieve_enclosure_element_array($audio_url, $length);
+    array_unshift($vars['row']->elements, $enclosure_element);
+}
+
+/**
+ * Helper function to alter rss items that are of the type 'article'
+ *
+ * Append 'read more' link to the description.
+ */
+function _alter_article_rss_elements(&$vars, $node)
+{
+    // @FIXME
+// l() expects a Url object, created from a route name or external URI.
+// $vars['row']->description .= l(t('Read more'), $vars['row']->link, array('alias' => true));
+
+    $vars['description'] = \Drupal\Component\Utility\Html::escape($vars['row']->description);
+}
+
+/**
+ * Implements template_preprocess_views_view_rss().
+ */
+function iflc_rss_feeds_preprocess_views_view_rss(&$vars)
+{
+    // Namespaces for iOS app.
+    $vars['namespaces'] .= ' xmlns:iflc="http://www.insightforliving.ca/"';
+
+    // Change the link to just the home page. Views, by default, sets the link as
+    // the link of the RSS. (e.g. http://www.insightforliving.ca/rss.xml)
+    // but iTunes uses this url for the 'Website' link in the podcast's desktop view.
+    // See https://www.apple.com/ca/itunes/podcasts/specs.html
+    $vars['link'] = 'https://www.insightforliving.ca';
+    $vars['namespaces'] .= ' xmlns:media="http://search.yahoo.com/mrss/"';
+
+    if ('rss_feeds_paws_tales' == $vars['view']->name) {
+        $vars['link'] = 'https://pawsandtales.org';
+    }
+
+    if (_is_audio_rss_feed($vars['view'])) {
+        $vars['namespaces'] .= ' xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"';
+        $vars['namespaces'] .= ' xmlns:googleplay="http://www.google.com/schemas/play-podcasts/1.0"';
+        $vars['channel_elements'] .= "<googleplay:email>eministries@insightforliving.ca</googleplay:email>\n";
+        $vars['channel_elements'] .= "<itunes:email>eministries@insightforliving.ca</itunes:email>\n";
+    }
+
+    // These are the views whose titles needs to be altered and appended with
+    // "Insight for Living Canada"
+    $views = array('taxonomy_term', 'resource_library');
+    if (in_array($vars['view']->name, $views)) {
+        $alter_title_function = '_alter_rss_feed_title_' . $vars['view']->name;
+        $rss_title = $alter_title_function($vars);
+        $vars['title'] = $rss_title . ' | Insight for Living Canada';
+    }
+}
+
+/**
+ * Helper function to generate the RSS feed title of the taxonomy_term view.
+ */
+function _alter_rss_feed_title_taxonomy_term($vars)
+{
+    $term_id = $vars['view']->args[0];
+    $term = \Drupal::entityManager()->getStorage("taxonomy_term")->load($term_id);
+
+    if ('author' == $term->vocabulary_machine_name) {
+        return t('Articles by ') . $term->name;
+    } elseif ('video_series' == $term->vocabulary_machine_name && VIDEO_INSIGHTS_TID != $term->tid) {
+        return $term->name . ' ' . t('Videos');
+    } else {
+        return $term->name;
+    }
+}
+
+function _alter_rss_feed_title_resource_library($vars)
+{
+    switch ($vars['view']->current_display) {
+    case 'sort_by_date_feed':
+      return $vars['title'];
+    case 'sort_by_topic_feed':
+      $topic = $vars['view']->build_info['substitutions']['%2'];
+      $resource_label = _get_resource_type_labels($vars['view']->args[0], 2);
+      return ucfirst($resource_label) . ' on ' . $topic;
+  }
+}
+
+/**
+ * Implement hook_views_api().
+ */
+function iflc_rss_feeds_views_api()
+{
+    return array(
+    'api' => 3,
+    'path' => drupal_get_path('module', 'iflc_rss_feeds') .'/views',
+    'template path' => drupal_get_path('module', 'iflc_rss_feeds') .'/views/theme',
+  );
+}
+
+/**
+ * Helper function to get the enclosure element array.
+ */
+function _retrieve_enclosure_element_array($url, $length, $type = 'audio/mpeg')
+{
+    return array(
+    'key' => 'enclosure',
+    'value' => '',
+    'attributes' => array(
+      'url' => $url,
+      'length' => $length,
+      'type' => $type,
+    ),
+  );
+}
+
+/**
+ * Helper function to get iOS elements.
+ *
+ * @param $node
+ *   The raw node class; For maintainability, we did not pass a wrapper.
+ *   If after profiling we see that calling entity_metadata_wrapper multiple
+ *   times within 1 request is causing some performance issue, let us just pass
+ *   the wrapper or create a helper function that would cache wrapping
+ *   of entities.
+ * @return array
+ */
+function _retrieve_ios_elements($node)
+{
+    $node_wrapper = entity_metadata_wrapper('node', $node);
+
+    $body = $node_wrapper->body->value();
+    $plaintext = _clean_up_chars_for_rss($body['value']);
+
+    $scripture = $node_wrapper->value()->field_scripture->view('rss');
+    $scripture_string = [];
+    foreach (\Drupal\Core\Render\Element::children($scripture) as $key) {
+        $scripture_string[] = $scripture[$key]['#markup'];
+    }
+    $scripture_string = implode(', ', $scripture_string);
+
+    $desc = '<br /><em>' . $scripture_string . '</em><br/>' . $plaintext;
+
+    $ios_elements = [
+    [
+      'key' => 'iflc:description',
+      'value' => $desc,
+    ],
+    [
+      'key' => 'iflc:IOSdescription',
+      'value' => $desc,
+    ],
+    [
+      'key' => 'iflc:scripture',
+      'value' => $scripture_string,
+    ],
+  ];
+
+    if ('video' == $node->type) {
+        $mp4 = ($mp4 = $node_wrapper->field_mp4->value()) ? $mp4 : '';
+        $video = $node_wrapper->field_video->value();
+        $thumbnail = file_create_url($video['thumbnail_path']);
+
+        $youtube_url = $video['video_url'];
+        $yt_parsed = \Drupal\Component\Utility\UrlHelper::parse($youtube_url);
+        if (isset($yt_parsed['query']['v'])) {
+            $youtube_url = 'http://youtube.com/v/' . $yt_parsed['query']['v'];
+        }
+        $ios_elements = array_merge($ios_elements, [
+      [
+        'key' => 'iflc:video',
+        'value' => $mp4,
+      ],
+      [
+        'key' => 'category',
+        'value' => $node_wrapper->field_video_series->name->value(),
+        'attributes' => [
+          'domain' => $node_wrapper->field_video_series->url->value(),
+        ],
+      ],
+      [
+        'key' => 'media:content',
+        'value' => [
+          [
+            'key' => 'media:thumbnail',
+            'attributes' => ['url' => $thumbnail],
+          ],
+        ],
+        'attributes' => [
+          'url' => $youtube_url,
+          'type' => 'application/x-shockwave-flash',
+        ],
+      ],
+    ]);
+    }
+
+    return $ios_elements;
+}
+
+/**
+ * Convert characters ’ ‘ “ ” to its corresponding plain text version.
+ *
+ * @param $description
+ * @return mixed
+ */
+function _clean_up_chars_for_rss($description)
+{
+    $chars = [
+    '’' => "'",
+    '‘' => "'",
+    '“' => '"',
+    '”' => '"',
+    '–' => '-', // n-dash
+    '—' => '--'  // m-dash
+  ];
+
+    return str_replace(array_keys($chars), array_values($chars), $description);
+}
+
+function _is_audio_rss_feed($view)
+{
+    return ($view->name == 'taxonomy_term' && in_array($view->args[0], [6,7]))
+      || in_array($view->name, ['rss_feeds_paws_tales','rss_feeds_audio_resources']);
+}

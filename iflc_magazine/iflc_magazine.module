@@ -1,0 +1,143 @@
+<?php
+
+use Drupal\Core\Url;
+use Drupal\Core\Link;
+use Drupal\file\Entity\File;
+use Drupal\Core\Block\BlockPluginInterface;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Form\FormStateInterface;
+
+/**
+ * Implements hook_menu().
+ */
+function iflc_magazine_menu()
+{
+  $items = [];
+
+  $items['admin/content/iflc/magazine'] = [
+    'title' => 'Insights Magazine Issuu Publication',
+    'description' => 'Set the cover image and Issuu publication ID for the current Insights Magazine Issue.',
+    'page callback' => 'drupal_get_form',
+    'page arguments' => ['iflc_magazine_admin'],
+    'access arguments' => ['administer nodes'],
+    'type' => MENU_NORMAL_ITEM,
+  ];
+
+  return $items;
+}
+
+
+/**
+ * Implements hook_form_alter().
+ */
+function iflc_magazine_form_alter(array &$form, FormStateInterface $form_state, string $form_id) {
+    //\Drupal::logger('iflc_magazine')->debug('Form alteration started. Form ID: @form_id', ['@form_id' => $form_id]);
+
+    if (isset($form['delta']['#value']) && $form['delta']['#value'] == 13) {
+        $cover_fid = \Drupal::config('iflc_magazine.settings')->get('cover');
+        $cover_path = '';
+
+        if ($cover_fid) {
+            $file = File::load($cover_fid);
+            if ($file) {
+                $cover_path = $file->getFileUri();
+            }
+        }
+
+        $form['settings']['body_field']['body']['#attributes']['readonly'] = 'readonly';
+        $form['settings']['body_field']['body']['#default_value'] = "You can set the cover under Content/Insight for Living Canada/Insights Magazine. The current file is:\n\n" . $cover_path;
+    } elseif (isset($form['nid']['#value']) && $form['nid']['#value'] == 102) {
+        $issuuID = \Drupal::config('iflc_magazine.settings')->get('issuu');
+
+        $form['body']['#type'] = 'textarea';
+        $form['body']['#attributes']['readonly'] = 'readonly';
+        $form['body']['#default_value'] = "You can set the Issuu Publication ID under Content/Insight for Living Canada/Insights Magazine. The current data-configid is:\n\n" . $issuuID;
+    }
+}
+
+
+/**
+ * Implements hook_block_view_alter().
+ */
+function iflc_magazine_block_view_alter(&$data, $block) {
+    if ($block->getPluginId() === '13') {
+        $cover_fid = \Drupal::config('iflc_magazine.settings')->get('iflc_magazine_cover');
+	$cover_path = '';
+
+        if ($cover_fid) {
+            $file = \Drupal\file\Entity\File::load($cover_fid);
+            if ($file) {
+                $cover_path = file_create_url($file->getFileUri());
+            }
+        }
+
+        $image = [
+            '#theme' => 'image',
+            '#uri' => $cover_path,
+            '#alt' => t('Insights Magazine Cover.'),
+            '#title' => t('Current Issue of Insights. Click to read.'),
+            '#attributes' => ['class' => ['Current_Insights__cover']],
+        ];
+
+        $link = \Drupal\Core\Link::fromTextAndUrl(t('Read Now'), \Drupal\Core\Url::fromUri('internal:/read/magazine', [
+            'attributes' => ['class' => ['Current_Insights__link']],
+        ]));
+
+        $data['content'] = [
+            '#type' => 'container',
+            '#attributes' => ['class' => ['Current_Insights']],
+            'image' => $image,
+            'link' => $link->toRenderable(),
+        ];
+    }
+}
+
+/**
+ * Implements hook_preprocess_node() for magazine nodes.
+ */
+function iflc_magazine_node_view(array &$build, \Drupal\node\NodeInterface $node, $display, $view_mode)
+{
+  if ($node->id() == 102) {
+    //\Drupal::logger('iflc_magazine')->notice('Start of function');
+
+    // Clear existing content
+    unset($build['body']);
+
+    // Retrieve Issuu link
+    $config = \Drupal::config('iflc_magazine.settings');
+    $issuuLink = $config->get('iflc_magazine_link');
+    $issuuID = $issuuLink ? explode('docs/', $issuuLink)[1] : null;
+
+    if (empty($issuuLink) || is_null($issuuID)) {
+      //\Drupal::logger('iflc_magazine')->error('Issuu Link or ID is missing. Displaying error message.');
+      $build['content']['issuu'] = [
+        '#markup' => '<div class="Issuu"><p>There was an error fetching the latest <em>Insights</em> publication.</p></div>',
+        '#allowed_tags' => ['div', 'p', 'em', 'a'],
+      ];
+    } else {
+      //\Drupal::logger('iflc_magazine')->notice('Embed code generated successfully.');
+
+      $build['content']['issuu'] = [
+        '#type' => 'container',
+        '#attributes' => ['class' => ['Issuu']],
+        'embed' => [
+          '#type' => 'container',
+          '#attributes' => [
+            'class' => ['issuuembed', 'Issuu__embed'],
+            'style' => 'width: 100%; height: auto;',
+          ],
+          'iframe' => [
+            '#markup' => '<iframe allowfullscreen allow="fullscreen" style="border:none;width:100%;" 
+                    src="//e.issuu.com/embed.html?d=' . $issuuID . '&amp;hideIssuuLogo=true&amp;hideShareButton=true&amp;u=insightforlivingcanada"></iframe>',
+            '#allowed_tags' => ['iframe'],
+          ],
+        ],
+        'footer' => [
+          '#markup' => '<p class="content-box--content--footer-tag">Subscribe to our <a href="/sign-up/magazine?utm_campaign=sign_up_magazine&amp;utm_content=footer_sign_up&amp;utm_medium=web&amp;utm_source=iflc_n102">monthly magazine.</a></p>',
+          '#allowed_tags' => ['p', 'a'],
+        ],
+      ];
+    }
+  }
+}
+

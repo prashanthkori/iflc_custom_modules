@@ -1,0 +1,16 @@
+administer bible:
+  title: 'Administer Bibles'
+  description: 'Allows users to add and configure Bibles.'
+  restrict access: true
+administer bible imports:
+  title: 'Administer Bible imports'
+  description: 'Allows users to upload and manage Bible imports.'
+view bible entity:
+  title: 'View Bible entities'
+  description: 'Allow users to view Bible entities.'
+edit bible entity:
+  title: 'Edit Bible entities'
+  description: 'Allow users to edit Bible entities.'
+delete bible entity:
+  title: 'Delete Bible entities'
+  description: 'Allow users to delete Bible entities.'

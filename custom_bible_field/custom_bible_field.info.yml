@@ -1,0 +1,7 @@
+name: 'Custom Bible Field'
+description: 'Different alterations/additions to the bible_field module.'
+package: Custom
+  #dependencies:
+  #  bible_field: 'bible_field:bible_field'
+core_version_requirement: ^8 || ^9 || ^10
+type: module

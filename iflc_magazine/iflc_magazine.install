@@ -1,0 +1,48 @@
+<?php
+
+//install function
+function iflc_magazine_install() {
+  //retrieve the value stored in the state system
+  if (\Drupal::state()->get('iflc_magazine_cover', '') == '') {
+    $user = \Drupal::currentUser(); //get the current user
+    $uri = 'public://magazine-cover/06-June-2016.png'; //set the uri for the file
+    $filename = '06-June-2016.png'; //set the filename for the file
+
+    //create a new file entity
+    $file = \Drupal\file\Entity\File::create([
+      'uid' => $user->id(),  
+      'filename' => $filename, 
+      'uri' => $uri,
+      'filemime' => 'image/png',
+      'filesize' => \Drupal::service('file_system')->filesize($uri),
+      'status' => \Drupal\file\FileInterface::STATUS_PERMANENT, //ensures the file is not automatically deleted 
+    ]);
+
+    $file->save(); //save the file entity
+    \Drupal::service('file.usage')->add($file, 'block', 'block', 13); //track the usage of the file
+
+    \Drupal::state()->set('iflc_magazine_cover', $file->id()); //state system under the key 'iflc_magazine_cover'
+  }
+
+  //if there is no stored value for the issuu magazine id, set the default value
+  if (\Drupal::state()->get('iflc_magazine_issuu', '') == '') {
+    \Drupal::state()->set('iflc_magazine_issuu', '2099726/36135735');
+  }
+}
+
+//uninstall function
+function iflc_magazine_uninstall() {
+  $file_id = \Drupal::state()->get('iflc_magazine_cover'); //retrieves the stored file id
+  if ($file_id) {
+    $file = \Drupal\file\Entity\File::load($file_id);
+    if ($file) {
+      \Drupal::service('file.usage')->delete($file, 'block', 'block', 13); //deletes the file usage
+      $file->delete(); //deletes the file entity
+      \Drupal::state()->delete('iflc_magazine_cover'); //deletes the stored file id
+    }
+  }
+
+  //deletes the stored issuu magazine id
+  \Drupal::state()->delete('iflc_magazine_issuu');
+}
+

@@ -1,0 +1,145 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - node.type.daily_devotional
+  module:
+    - node
+id: articles_rss_feed
+label: 'Articles RSS Feed'
+module: views
+description: ''
+tag: default
+base_table: node_field_data
+base_field: nid
+display:
+  default:
+    id: default
+    display_title: Default
+    display_plugin: default
+    position: 0
+    display_options:
+      title: 'Daily Devotional RSS Feed'
+      fields:
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: ''
+          type: string
+          settings:
+            link_to_entity: false
+          element_default_classes: false
+        body:
+          id: body
+          table: node__body
+          field: body
+          plugin_id: field
+          label: ''
+          element_default_classes: false
+        path:
+          id: path
+          table: node
+          field: path
+          plugin_id: node_path
+          label: ''
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: field
+          label: ''
+          type: timestamp
+          settings:
+            date_format: 'F j, Y'
+      pager:
+        type: full
+      exposed_form:
+        type: basic
+      access:
+        type: perm
+      cache:
+        type: time
+        options:
+          results_lifespan: 21600
+          output_lifespan: -1
+      sorts:
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: date
+          order: DESC
+      filters:
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            daily_devotional: daily_devotional
+      style:
+        type: default
+      row:
+        type: fields
+      query:
+        type: views_query
+      relationships: {  }
+      header: {  }
+      footer: {  }
+      empty: {  }
+      arguments: {  }
+      display_extenders: {  }
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - user.permissions
+      tags: {  }
+  daily_devotials_feed:
+    id: daily_devotionals_feed
+    display_title: 'Daily Devotionals'
+    display_plugin: feed
+    position: 1
+    display_options:
+      pager:
+        type: some
+      style:
+        type: rss
+        options:
+          description: ''
+          grouping: {  }
+          uses_fields: false
+      row:
+        type: rss_fields
+        options:
+          title_field: title
+          link_field: path
+          description_field: body
+          creator_field: title
+          date_field: created
+          guid_field_options:
+            guid_field: created
+            guid_field_is_permalink: false
+      display_extenders: {  }
+      path: rss/daily-devotionals/rss.xml
+      sitename_title: false
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - user.permissions
+      tags: {  }

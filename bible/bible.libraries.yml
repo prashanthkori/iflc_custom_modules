@@ -1,0 +1,18 @@
+bible.read:
+  version: 1.x
+  js:
+    js/bible.read.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal
+    - core/drupalSettings
+
+bible.filter:
+  version: 1.x
+  css:
+    theme:
+      css/bible.filter.css: {}
+  js:
+    js/bible.filter.js: {}
+  dependencies:
+    - core/jquery

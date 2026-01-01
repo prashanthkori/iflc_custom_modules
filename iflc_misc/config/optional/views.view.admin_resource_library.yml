@@ -1,0 +1,528 @@
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.node.field_scripture
+    - field.storage.node.field_topic
+    - node.type.article
+    - node.type.audio
+    - node.type.daily_devotional
+    - node.type.video
+  module:
+    - node
+    - user
+id: admin_resource_library
+label: 'Admin: Resource Library'
+module: views
+description: ''
+tag: default
+base_table: node_field_data
+base_field: nid
+display:
+  default:
+    id: default
+    display_title: Default
+    display_plugin: default
+    position: 0
+    display_options:
+      title: 'Resource Library'
+      fields:
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: field
+          label: Published
+          type: boolean
+          settings:
+            format: unicode-yes-no
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: field
+          label: 'Post date'
+          type: timestamp
+          settings:
+            date_format: medium
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: Title
+          type: string
+          settings:
+            link_to_entity: true
+          alter:
+            word_boundary: false
+            ellipsis: false
+        field_scripture:
+          id: field_scripture
+          table: node__field_scripture
+          field: field_scripture
+          plugin_id: field
+          label: Scripture
+        field_topic:
+          id: field_topic
+          table: node__field_topic
+          field: field_topic
+          plugin_id: field
+          label: Topic
+        operations:
+          id: operations
+          table: node
+          field: operations
+          plugin_id: entity_operations
+          label: Operations
+      pager:
+        type: mini
+        options:
+          offset: 0
+          items_per_page: 15
+          expose:
+            items_per_page_options: '20, 40, 60'
+      exposed_form:
+        type: input_required
+        options:
+          submit_button: Apply
+          reset_button: false
+          expose_sort_order: false
+          text_input_required_format: basic_html
+      access:
+        type: perm
+        options:
+          perm: 'administer nodes'
+      cache:
+        type: tag
+      sorts:
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: date
+          order: DESC
+      filters:
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          value: '1'
+          group: 1
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            article: article
+            audio: audio
+            daily_devotional: daily_devotional
+            video: video
+          exposed: true
+          expose:
+            label: 'Resource Type'
+            identifier: type
+            reduce: true
+      style:
+        type: table
+        options:
+          columns:
+            status: status
+            created: created
+            title: title
+            field_scripture: field_scripture
+            field_topic: field_topic
+            operations: operations
+          info:
+            status:
+              sortable: false
+            created:
+              sortable: false
+            title:
+              sortable: false
+            field_scripture:
+              sortable: false
+            field_topic:
+              sortable: false
+            operations:
+              sortable: false
+      row:
+        type: fields
+      query:
+        type: views_query
+      relationships: {  }
+      header: {  }
+      footer: {  }
+      empty: {  }
+      arguments: {  }
+      display_extenders: {  }
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - user.permissions
+      tags: {  }
+  all:
+    id: all
+    display_title: 'Resource Library'
+    display_plugin: page
+    position: 1
+    display_options:
+      display_extenders: {  }
+      path: admin/content/library/all
+      menu:
+        type: 'default tab'
+        title: All
+        weight: -10
+        menu_name: admin
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - user.permissions
+      tags: {  }
+  video:
+    id: video
+    display_title: Video
+    display_plugin: page
+    position: 2
+    display_options:
+      title: 'Video Library'
+      filters:
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            video: video
+        field_video_series_target_id:
+          id: field_video_series_target_id
+          table: node__field_video_series
+          field: field_video_series_target_id
+          plugin_id: taxonomy_index_tid
+          exposed: true
+          expose:
+            label: 'Video Series'
+            identifier: field_video_series_target_id
+          type: select
+          vid: video_series
+        status_1:
+          id: status_1
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          exposed: true
+          expose:
+            label: Published
+            identifier: status
+      display_extenders: {  }
+      path: admin/content/library/video
+      menu:
+        type: tab
+        title: Video
+        weight: 30
+        menu_name: admin
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - user.permissions
+      tags: {  }
+  audio:
+    id: audio
+    display_title: Audio
+    display_plugin: page
+    position: 3
+    display_options:
+      title: 'Audio Library'
+      fields:
+        views_bulk_operations:
+          id: views_bulk_operations
+          table: views
+          field: views_bulk_operations
+          plugin_id: views_bulk_operations_bulk_form
+          label: ''
+          selected_actions:
+            - node_delete_action
+            - pathauto_update_alias_node
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: field
+          label: Published
+          type: boolean
+          settings:
+            format: unicode-yes-no
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: field
+          label: 'Post date'
+          type: timestamp
+          settings:
+            date_format: medium
+        field_broadcast_series:
+          id: field_broadcast_series
+          table: node__field_broadcast_series
+          field: field_broadcast_series
+          plugin_id: field
+          label: Series
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: Title
+          type: string
+          settings:
+            link_to_entity: true
+          alter:
+            word_boundary: false
+            ellipsis: false
+        field_scripture:
+          id: field_scripture
+          table: node__field_scripture
+          field: field_scripture
+          plugin_id: field
+          label: Scripture
+        field_topic:
+          id: field_topic
+          table: node__field_topic
+          field: field_topic
+          plugin_id: field
+          label: Topic
+        operations:
+          id: operations
+          table: node
+          field: operations
+          plugin_id: entity_operations
+          label: Operations
+      filters:
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            audio: audio
+          group: 1
+        field_broadcast_series_target_id_1:
+          id: field_broadcast_series_target_id_1
+          table: node__field_broadcast_series
+          field: field_broadcast_series_target_id
+          plugin_id: taxonomy_index_tid
+          group: 1
+          exposed: true
+          expose:
+            label: 'Series (field_broadcast_series)'
+            identifier: field_broadcast_series_target_id_1
+          is_grouped: true
+          group_info:
+            label: Program
+            identifier: field_broadcast_series_target_id_1
+            default_group: '1'
+            group_items:
+              1:
+                title: 'Daily Broadcast'
+                operator: 'not in'
+                value:
+                  6: '6'
+                  7: '7'
+              2:
+                title: LifeTrac
+                operator: or
+                value:
+                  7: '7'
+              3:
+                title: Insights
+                operator: or
+                value:
+                  6: '6'
+          type: select
+          vid: broadcast_series
+        field_broadcast_series_target_id:
+          id: field_broadcast_series_target_id
+          table: node__field_broadcast_series
+          field: field_broadcast_series_target_id
+          plugin_id: taxonomy_index_tid
+          group: 1
+          exposed: true
+          expose:
+            label: Series
+            identifier: field_broadcast_series_target_id
+          type: select
+          vid: broadcast_series
+        status_1:
+          id: status_1
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          group: 1
+          exposed: true
+          expose:
+            label: Published
+            identifier: status
+      display_extenders: {  }
+      path: admin/content/library/audio
+      menu:
+        type: tab
+        title: Audio
+        weight: -5
+        menu_name: admin
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - user.permissions
+      tags: {  }
+  article:
+    id: article
+    display_title: Article
+    display_plugin: page
+    position: 4
+    display_options:
+      title: 'Article Library'
+      fields:
+        views_bulk_operations:
+          id: views_bulk_operations
+          table: views
+          field: views_bulk_operations
+          plugin_id: views_bulk_operations_bulk_form
+          label: ''
+          selected_actions:
+            - views_bulk_operations_modify_action
+        status:
+          id: status
+          table: node_field_data
+          field: status
+          plugin_id: field
+          label: Published
+          type: boolean
+          settings:
+            format: unicode-yes-no
+        created:
+          id: created
+          table: node_field_data
+          field: created
+          plugin_id: field
+          label: 'Post date'
+          type: timestamp
+          settings:
+            date_format: medium
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: field
+          label: Title
+          type: string
+          settings:
+            link_to_entity: true
+          alter:
+            word_boundary: false
+            ellipsis: false
+        field_scripture:
+          id: field_scripture
+          table: node__field_scripture
+          field: field_scripture
+          plugin_id: field
+          label: Scripture
+        field_topic:
+          id: field_topic
+          table: node__field_topic
+          field: field_topic
+          plugin_id: field
+          label: Topic
+        operations:
+          id: operations
+          table: node
+          field: operations
+          plugin_id: entity_operations
+          label: Operations
+      filters:
+        type:
+          id: type
+          table: node_field_data
+          field: type
+          plugin_id: bundle
+          operator: in
+          value:
+            article: article
+            daily_devotional: daily_devotional
+        field_author_target_id:
+          id: field_author_target_id
+          table: node__field_author
+          field: field_author_target_id
+          plugin_id: taxonomy_index_tid
+          exposed: true
+          expose:
+            label: Author
+            identifier: field_author_target_id
+          type: select
+          vid: author
+        field_article_type_target_id:
+          id: field_article_type_target_id
+          table: node__field_article_type
+          field: field_article_type_target_id
+          plugin_id: taxonomy_index_tid
+          exposed: true
+          expose:
+            label: Type
+            identifier: field_article_type_target_id
+          type: select
+          vid: article_type
+        status_1:
+          id: status_1
+          table: node_field_data
+          field: status
+          plugin_id: boolean
+          exposed: true
+          expose:
+            label: Published
+            identifier: status
+        title:
+          id: title
+          table: node_field_data
+          field: title
+          plugin_id: string
+          operator: allwords
+          exposed: true
+          expose:
+            label: Title
+            identifier: title
+      display_extenders: {  }
+      path: admin/content/library/article
+      menu:
+        type: tab
+        title: Article
+        weight: 25
+        menu_name: admin
+    cache_metadata:
+      max-age: -1
+      contexts:
+        - 'languages:language_content'
+        - 'languages:language_interface'
+        - url
+        - url.query_args
+        - user.permissions
+      tags: {  }

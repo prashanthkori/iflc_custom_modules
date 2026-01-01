@@ -1,0 +1,21 @@
+<?php
+
+function iflc_monthly_products_theme() {
+  return [
+    'iflc_monthly_product_block' => [
+      'variables' => [
+        'product_title' => NULL,
+        'product_description' => NULL,
+        'product_link' => NULL,
+        'product_image' => [],
+      ],
+    ],
+    'iflc_featured_resource_block' => [
+      'variables' => [
+        'product_title' => NULL,
+        'product_link' => NULL,
+      ],
+    ],
+  ];
+}
+

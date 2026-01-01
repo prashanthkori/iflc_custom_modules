@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - bible
+id: bible_save_action
+label: 'Save bibles'
+type: bible
+plugin: entity:save_action:bible
+configuration: {  }

@@ -1,0 +1,14 @@
+iflc_cc.settings:
+  path: '/admin/config/services/cc'
+  defaults:
+    _form: '\Drupal\iflc_cc\Form\IfccCcSettingsForm'
+  requirements:
+    _permission: 'administer site configuration'
+
+iflc_cc.lists:
+  path: '/admin/config/services/cc/lists'
+  defaults:
+    _form: '\Drupal\iflc_cc\Form\IfccCcListsForm'
+  requirements:
+    _permission: 'administer site configuration'
+

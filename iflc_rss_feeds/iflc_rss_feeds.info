@@ -1,0 +1,10 @@
+name = IFLC RSS Feeds
+description = Implements different alterations to our RSS feeds that we cannot configure through Views UI.
+package = Custom
+dependencies[] = views
+dependencies[] = iflc_misc
+dependencies[] = iflc_broadcasts
+dependencies[] = iflc_resource_library
+dependencies[] = iflc_soundcloud
+dependencies[] = iflc_soundcloud_helper
+core = 7.x

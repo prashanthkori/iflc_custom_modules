@@ -1,0 +1,7 @@
+name: 'IFLC Monthly Products'
+type: module
+description: 'Implements monthly products in our site such as the featured resource and ministry offer.'
+package: Custom
+dependencies:
+  - iflc_utilities
+core_version_requirement: ^8 || ^9 || ^10

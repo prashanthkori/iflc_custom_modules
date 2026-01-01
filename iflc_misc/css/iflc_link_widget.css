@@ -1,0 +1,15 @@
+/* Updated for Drupal 10 field type classes */
+.field--type-link div.form-item,
+.field--type-link label {
+  display: inline;
+}
+
+/* Keep original class for backward compatibility */
+.field-type-iflc-links div.form-item,
+.field-type-iflc-links label {
+  display: inline;
+}
+
+.field-links {
+  margin: 0 .5em;
+}

@@ -1,0 +1,8 @@
+name: IFLC Utility Functions
+type: module
+description: 'Provides different generic helper and wrapper functions useful across different projects.'
+package: Custom
+core_version_requirement: ^11 || ^10 || ^9 || ^8
+dependencies:
+  - drupal:webform_validation
+

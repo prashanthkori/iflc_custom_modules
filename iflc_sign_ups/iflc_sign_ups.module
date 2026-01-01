@@ -1,0 +1,170 @@
+<?php
+
+/**
+ * Node ID of the /connect/contact-us webform.
+ */
+define('CONTACT_US_NID', 2869);
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ *
+ * Add our own configurables in webform_component_edit_form.
+ */
+function iflc_sign_ups_form_webform_component_edit_form_alter(&$form, \Drupal\Core\Form\FormStateInterface &$form_state) {
+  if ('select' == $form['display']['title_display']['#type']) {
+    $form['display']['title_display']['#options']['after'] = 'After';
+    // If the component is new, change the default value to 'after'.
+    if (is_null($form['cid']['#value'])) {
+      $form['display']['title_display']['#default_value'] = 'after';
+    }
+  }
+}
+
+/**
+ * Implements hook_form_alter().
+ */
+function iflc_sign_ups_form_webform_client_form_alter(&$form, \Drupal\Core\Form\FormStateInterface &$form_state) {
+  $mailchimpConfig = $form['#node']->webform['mailchimp'];
+
+  if ($mailchimpConfig['enable']) {
+    $form['#submit'][] = 'iflc_mailchimp_subscribeUser';
+  }
+
+  // Implement AJAX to our sign-ups.
+  $form['#prefix'] = '<div id="'. $form['#form_id'] .'_wrapper">';
+  $form['#suffix'] = '</div>';
+
+  $form['actions']['submit']['#ajax'] = array(
+    'callback' => 'iflc_webform_submit_ajax',
+    'wrapper' => $form['#form_id'] .'_wrapper',
+    'progress' => 'throbber',
+    'event' => 'click touchend',
+    'message' => '',
+  );
+
+  $form['#attached']['js'][] = drupal_get_path('module', 'iflc_utilities') . '/js/iflc_custom_scroll.js';
+  $form['#attached']['js'][] = drupal_get_path('module', 'iflc_utilities') . '/js/iflc_submit_on_enter.js';
+
+  $settings = ['iflc' => ['submitOnEnterFormID' => '#' . str_replace('_', '-', $form['#form_id'])]];
+  $form['#attached']['js'][] = [
+    'data' => $settings,
+    'type' => 'setting',
+  ];
+}
+
+/**
+ * Ajax callback handler.
+ */
+function iflc_webform_submit_ajax($form, $form_state) {
+  if ($form_state['executed']) {
+    $mailchimpConfig = $form['#node']->webform['mailchimp'];
+    $node = $form['#node'];
+
+    // Strip out empty tags added by WYSIWYG editors if needed.
+    $confirmation =  $node->webform['confirmation'];
+    $confirmation = strlen(trim(strip_tags($confirmation))) ? $confirmation : '';
+
+    //Check to see if this is the Free MP3 webform
+    if ($node->nid == FREE_MP3_NID && function_exists('_iflc_free_mp3_confirmation')) {
+      $confirmation = _iflc_free_mp3_confirmation();
+    }
+
+    if (!empty($confirmation)) {
+      // Replace tokens.
+      module_load_include('inc', 'webform', 'includes/webform.submissions');
+      $submission = webform_get_submission($node->nid, $form_state['values']['details']['sid']);
+      $confirmation = webform_replace_tokens($confirmation, $node, $submission, NULL, $node->webform['confirmation_format']);
+    }
+    else {
+      $confirmation = t('Thank you. Your submission has been received.');
+    }
+
+    // todo do not hardcode the contact form, but make a generic condition for webforms that are on a subsection.
+    if (CONTACT_US_NID == $form['#node']->nid) {
+      $title_selector = '#subsection-bb-title';
+      $content_selector = '#subsection-content';
+      $scroll_selector = ['#subsection-bb-title'];
+    }
+    else {
+      $title_selector = '.content-box--content--subtitle';
+      $content_selector = '#node-' . $form['#node']->nid;
+      $scroll_selector = [$content_selector, 'div', 'div'];
+
+      $markup = '<li><a href="#" class="unavailable">' . t('Thank You') . '</a></li>';
+      $command = ajax_command_append('.breadcrumbs', $markup);
+      $commands[] = $command + ['effect' => 'fade'];
+    }
+
+    $command = ajax_command_html($title_selector, t('Thank You!'));
+    $commands[] = $command + ['effect' => 'fade'];
+
+    $markup = '<div class="body field">' . $confirmation . '</div>';
+    $command = ajax_command_html($content_selector, $markup);
+    $commands[] = $command + ['effect' => 'fade'];
+
+    $commands[] = ['command' => 'iflcScroll', 'selector' => $scroll_selector];
+
+    $title = $node->title;
+    $title .= (isset($node->webform_block) && $node->webform_block) ?
+      ' (block)' : ' (page)';
+
+    if ($mailchimpConfig['enable']) {
+      $commands[] = iflc_sign_ups_trackPixelEvent($node->nid);
+    }
+
+    ga_push_add_event([
+      'category'        => 'Forms',
+      'action'          => 'Sign-up',
+      'label'           => $title,
+      'value'           => 1,
+      'non-interaction' => FALSE,
+    ]);
+
+    return ['#type' => 'ajax', '#commands' => $commands];
+  }
+
+  return $form;
+}
+
+/**
+ * Implements hook_preprocess_HOOK().
+ */
+function iflc_sign_ups_preprocess_node(&$variables) {
+  // todo do not check for specific node IDs but a configuration in the webform
+  if (CONTACT_US_NID == $variables['nid']) {
+    $new_hook = 'node__webform__subsection';
+    $key = array_search('node__webform', $variables['theme_hook_suggestions']);
+
+    // Insert the new_hook after node__webform but before node__[nid];
+    // node__webform__subsection is more specific than node__webform but less
+    // specific that node__[nid]
+    array_splice($variables['theme_hook_suggestions'], $key+1, 0, $new_hook);
+  }
+
+  if (isset($variables['webform_block'])) {
+    $variables['title'] = '';
+    return ;
+  }
+}
+
+/**
+ * Implements hook_honeypot_form_protections_alter().
+ */
+function iflc_sign_ups_honeypot_form_protections_alter(&$options, $form) {
+  // Remove the time restriction for the footer devotional sign up block
+  // This is so that non-signup pages are able to be cached by boost.
+  if ($form['form_id']['#value'] == 'webform_client_form_2792') {
+    $key = array_search('time_restriction', $options);
+    unset($options[$key]);
+  }
+}
+
+/**
+ * Send Pixel Event when a user signs up
+ */
+function iflc_sign_ups_trackPixelEvent($nid)
+{
+  $command = ajax_command_invoke(NULL, 'trackPixelEvent', [$nid]);
+
+  return $command;
+}

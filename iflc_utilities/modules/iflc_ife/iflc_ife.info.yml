@@ -1,0 +1,7 @@
+name: 'Inline Form Errors'
+type: module
+description: 'Very similar to the ife module without the configuration and the markup is based on Foundation.'
+package: Custom
+core_version_requirement: ^10 || ^9 || ^8
+dependencies:
+  - drupal:iflc_utilities

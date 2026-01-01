@@ -1,0 +1,6 @@
+name: 'IFLC Tooltips'
+description: 'Adds tooltips to different links such as resource library links / tags.'
+package: Custom
+type: module
+core_version_requirement: ^8 || ^9 || ^10
+dependencies: {  }

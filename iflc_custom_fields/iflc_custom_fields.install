@@ -1,0 +1,87 @@
+<?php
+
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
+
+/**
+ * Implements hook_install().
+ */
+function iflc_custom_fields_install() {
+    // Define the custom fields to be created.
+    $fields = [
+        // Create PDF File field.
+        'iflc_pdf' => [
+            'field_name'  => 'iflc_pdf',
+            'type'        => 'file',
+            'cardinality' => 1,
+        ],
+    ];
+
+    _iflc_custom_fields_create_fields($fields);
+}
+
+/**
+ * Helper function to create custom fields.
+ */
+function _iflc_custom_fields_create_fields($fields) {
+    // Load the custom fields from the configuration, or set an empty array if it doesn't exist.
+    $config = \Drupal::configFactory()->getEditable('iflc_custom_fields.settings');
+    $customFields = $config->get('custom_fields') ?? [];
+
+    foreach ($fields as $field_name => $field_info) {
+        // Check if the field already exists.
+        if (!FieldStorageConfig::loadByName('node', $field_info['field_name'])) {
+            // Create the field storage configuration.
+            FieldStorageConfig::create([
+                'field_name'   => $field_info['field_name'],
+                'entity_type'  => 'node',
+                'type'         => $field_info['type'],
+                'cardinality'  => $field_info['cardinality'],
+                'translatable' => FALSE,
+                'settings'     => [],
+            ])->save();
+
+            // Create the field configuration (attach it to a content type).
+            FieldConfig::create([
+                'field_name'  => $field_info['field_name'],
+                'entity_type' => 'node',
+                'bundle'      => 'content_type_machine_name',  // Replace with your content type machine name.
+                'label'       => t('IFLC PDF'),
+                'required'    => FALSE,
+                'settings'    => [],
+            ])->save();
+        }
+
+        // Add the field name to the customFields array if not already present.
+        if (!in_array($field_info['field_name'], $customFields)) {
+            $customFields[] = $field_info['field_name'];
+        }
+    }
+
+    // Save the updated custom fields back to the configuration.
+    $config->set('custom_fields', $customFields)->save();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function iflc_custom_fields_uninstall() {
+    // Load the custom fields from the configuration.
+    $config = \Drupal::config('iflc_custom_fields.settings');
+    $customFields = $config->get('custom_fields') ?? [];
+
+    // Loop through and delete each field.
+    foreach ($customFields as $field_name) {
+        // Load the field storage configuration.
+        if ($field_storage = FieldStorageConfig::loadByName('node', $field_name)) {
+            // Delete the field storage, which will remove the field from all content types.
+            $field_storage->delete();
+        }
+    }
+
+    // Optionally clear the configuration.
+    $config->clear('custom_fields')->save();
+
+    // Purge fields that were marked for deletion.
+    field_purge_batch(1000);
+}

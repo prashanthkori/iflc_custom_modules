@@ -1,0 +1,37 @@
+# Structure
+bible.menu_block_page:
+  title: 'Bible settings'
+  description: 'Configure the various entities provided by the Bible module.'
+  route_name: bible.menu_block_page
+  parent: system.admin_structure
+entity.bible.settings:
+  title: 'Bibles'
+  description: 'Configure the Bible entity type.'
+  route_name:  entity.bible.settings
+  parent: bible.menu_block_page
+  weight: -10
+entity.bible_book.settings:
+  title: 'Bible books'
+  description: 'Configure the Bible Book entity type.'
+  route_name:  entity.bible_book.settings
+  parent: bible.menu_block_page
+  weight: -9
+entity.bible_verse.settings:
+  title: 'Bible verses'
+  description: 'Configure the Bible Verse entity type.'
+  route_name:  entity.bible_verse.settings
+  parent: bible.menu_block_page
+  weight: -8
+entity.bible_note.settings:
+  title: 'Bible notes'
+  description: 'Configure the Bible Note entity type.'
+  route_name:  entity.bible_note.settings
+  parent: bible.menu_block_page
+  weight: -7
+
+# Content
+entity.bible.collection:
+  title: 'Bibles'
+  description: 'List of Bible entities.'
+  route_name: entity.bible.collection
+  parent: system.admin_content

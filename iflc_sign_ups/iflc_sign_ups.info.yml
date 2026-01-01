@@ -1,0 +1,15 @@
+name: 'IFLC Sign-ups'
+description: 'Handles post-sign-up tasks and adjusts Mailchimp sign up forms designs.'
+package: Custom
+dependencies:
+  webform: 'drupal:webform'
+  facebook_tracking_pixel: 'facebook_tracking_pixel:facebook_tracking_pixel'
+  iflc_mailchimp: 'iflc_mailchimp:iflc_mailchimp'
+  iflc_misc: 'iflc_misc:iflc_misc'
+  iflc_ga: 'iflc_ga:iflc_ga'
+  iflc_free_mp3: 'iflc_free_mp3:iflc_free_mp3'
+  iflc_footer_tag: 'iflc_footer_tag:iflc_footer_tag'
+scripts:
+  - js/iflc_sign_ups.js
+type: module
+core_version_requirement: ^8 || ^9 || ^10

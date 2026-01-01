@@ -1,0 +1,76 @@
+<?php
+
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
+use Drupal\Core\Render\Element;
+use Drupal\views\Views;
+
+/**
+ * Implements hook_theme().
+ */
+function bible_theme(): array {
+  return [
+    'bible' => ['render element' => 'elements'],
+    'bible_read' => [
+      'variables' => [
+        'books' => [],
+        'versions' => [],
+        'verses' => [],
+        'current_version' => 1,
+        'current_book' => 'GEN',
+        'current_chapter' => 1,
+        'prev_book' => 'GEN',
+        'prev_chapter' => 1,
+        'next_chapter' => 2,
+        'next_book' => 'EXO',
+      ],
+    ],
+  ];
+}
+
+/**
+ * Prepares variables for bible templates.
+ *
+ * Default template: bible.html.twig.
+ *
+ * @param array $variables
+ *   An associative array containing:
+ *   - elements: An associative array containing the bible information and any
+ *     fields attached to the entity.
+ *   - attributes: HTML attributes for the containing element.
+ */
+function template_preprocess_bible(array &$variables): void {
+  $variables['view_mode'] = $variables['elements']['#view_mode'];
+  foreach (Element::children($variables['elements']) as $key) {
+    $variables['content'][$key] = $variables['elements'][$key];
+  }
+}
+
+/**
+ * Implements hook_entity_extra_field_info().
+ */
+function bible_entity_extra_field_info(): array {
+  $extra['bible']['bible']['display']['bible_toc'] = [
+    'label' => t('Bible › Table of Contents'),
+    'description' => t('List books as a table of contents.'),
+    'weight' => 100,
+    'visible' => TRUE,
+  ];
+
+  return $extra;
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_view().
+ */
+function bible_bible_view(array &$build, EntityInterface $entity, EntityViewDisplayInterface $display, $view_mode): void {
+  if ($display->getComponent('bible_toc')) {
+    $view = Views::getView('bible_books');
+    if (is_object($view)) {
+      $view->setDisplay('page_list');
+      $view->setArguments([$entity->id()]);
+      $view->execute();
+      $build['bible_toc'] = $view->render();
+    }
+  }
+}

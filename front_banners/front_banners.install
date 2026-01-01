@@ -1,0 +1,132 @@
+<?php
+/**
+ * @file
+ * Front Banners Install
+ */
+
+use Drupal\node\Entity\NodeType;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\user\RoleInterface;
+
+/**
+ * Implements hook_install().
+ */
+function front_banners_install() {
+  // Set default variables.
+  \Drupal::configFactory()->getEditable('front_banners.settings')
+    ->set('front_banners_max', 5)
+    ->save();
+
+  // Get localization function for installations as t() may be unavailable.
+  $t = 't';
+
+  // Content type definition.
+  $content_type = NodeType::create([
+    'type' => 'front_banner',
+    'name' => $t('Frontpage Banner'),
+    'description' => $t('Banners on the Frontpage'),
+    'title_label' => $t('Banner Date'),
+  ]);
+  $content_type->save();
+
+  // Create fields.
+  $fields = [
+    'frontpage_banner_top' => [
+      'type' => 'string',
+      'label' => $t('Top Text'),
+      'description' => $t('The text at the top of the image'),
+      'max_length' => 300,
+    ],
+    'frontpage_banner_middle' => [
+      'type' => 'string',
+      'label' => $t('Middle Text'),
+      'description' => $t('The text at the middle of the image'),
+      'max_length' => 300,
+    ],
+    'frontpage_banner_bottom' => [
+      'type' => 'string',
+      'label' => $t('Bottom Text'),
+      'description' => $t('The text at the bottom of the image'),
+      'max_length' => 300,
+    ],
+    'frontpage_banner_link' => [
+      'type' => 'string',
+      'label' => $t('Link'),
+      'description' => $t('Optional link for this banner'),
+      'max_length' => 300,
+    ],
+    'frontpage_banner_banner' => [
+      'type' => 'image',
+      'label' => $t('Image'),
+      'description' => $t('The image for the background'),
+    ],
+    'frontpage_banner_enable' => [
+      'type' => 'boolean',
+      'label' => $t('Enable'),
+      'description' => $t('Enable or disable the banner'),
+    ],
+  ];
+
+  foreach ($fields as $field_name => $field_info) {
+    // Create field storage config.
+    FieldStorageConfig::create([
+      'field_name' => $field_name,
+      'entity_type' => 'node',
+      'type' => $field_info['type'],
+      'settings' => isset($field_info['max_length']) ? ['max_length' => $field_info['max_length']] : [],
+      'cardinality' => 1,
+      'translatable' => FALSE,
+    ])->save();
+
+    // Create field instance config.
+    FieldConfig::create([
+      'field_name' => $field_name,
+      'entity_type' => 'node',
+      'bundle' => 'front_banner',
+      'label' => $field_info['label'],
+      'description' => $field_info['description'],
+      'required' => FALSE,
+      'settings' => ['text_processing' => 0],
+      'widget' => [
+        'type' => ($field_info['type'] === 'image') ? 'image_image' : 'string_textfield',
+      ],
+    ])->save();
+  }
+
+  // Give user feedback.
+  \Drupal::messenger()->addMessage($t('Front Banners Installed'));
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function front_banners_uninstall() {
+  // Clear configuration.
+  \Drupal::configFactory()->getEditable('front_banners.settings')->clear('front_banners_max')->save();
+
+  // Get all node IDs with Front Banner Content Type.
+  $nids = \Drupal::entityQuery('node')
+    ->condition('type', 'front_banner')
+    ->execute();
+
+  if (!empty($nids)) {
+    // Delete all Front Banners.
+    $storage_handler = \Drupal::entityTypeManager()->getStorage('node');
+    $entities = $storage_handler->loadMultiple($nids);
+    $storage_handler->delete($entities);
+  }
+
+  // Delete fields and field instances.
+  $fields = ['frontpage_banner_top', 'frontpage_banner_middle', 'frontpage_banner_bottom', 'frontpage_banner_link', 'frontpage_banner_banner', 'frontpage_banner_enable'];
+  foreach ($fields as $field_name) {
+    FieldConfig::loadByName('node', 'front_banner', $field_name)->delete();
+    FieldStorageConfig::loadByName('node', $field_name)->delete();
+  }
+
+  // Delete the content type.
+  NodeType::load('front_banner')->delete();
+
+  // Give user feedback.
+  \Drupal::messenger()->addMessage(t('Front Banners Uninstalled'));
+}

@@ -1,0 +1,8 @@
+name: 'IFLC Employment'
+description: 'Creates the IFLC Employment content type and displays them as a view.'
+package: Custom
+core_version_requirement: ^8 || ^9 || ^10
+dependencies:
+  iflc_custom_fields: 'iflc_custom_fields:iflc_custom_fields'
+  views: 'drupal:views'
+type: module

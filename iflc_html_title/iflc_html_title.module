@@ -1,0 +1,100 @@
+<?php
+/**
+ * @file
+ *  Extends the html_title module.
+ */
+
+/**
+ * Adds a <u> tag in the available elements that can be allowed in
+ * HTML titles.
+ */
+function iflc_html_title_form_html_title_admin_settings_alter(&$form, \Drupal\Core\Form\FormStateInterface &$form_state, $form_id) {
+  $form['html_title_allowed_elements']['#options']['u'] =  '&lt;u&gt;';
+}
+
+/**
+ * Implement hook_preprocess_views_view_field().
+ *
+ * Adds the title in the broadcast schedule and makes sure that it allows
+ * the HTML tags that we allow.
+ *
+ * We add the title here instead of setting it in the backend since we would be
+ * completely tacking on a new title anyway because:
+ * 1) We have to link the title if the broadcast has aired / airing.
+ * 2) We have to allow certain HTML tags in the title.
+ *
+ * If we configured a node title in the backend, and merge it with
+ * field_broadcast_series through the configuration, it would be hard to
+ * wrap the title in a link here.
+ *
+ * If we configured a node title in the backend without merging it with the
+ * field_broadcast_series, we will basically do the same thing we are doing now
+ * since the node title available in this function is not filtered
+ * or html-encoded.
+ */
+function iflc_html_title_preprocess_views_view_field(&$vars) {
+  if ('broadcast_schedule' == $vars['view']->name && 'page' == $vars['view']->current_display) {
+    if ('field_broadcast_series' == $vars['field']->field) {
+      $node = $vars['row']->_field_data['nid']['entity'];
+
+      // Support HTML tags in the node title.
+      // @FIXME
+// // @FIXME
+// // This looks like another module's variable. You'll need to rewrite this call
+// // to ensure that it uses the correct configuration object.
+// $elements = variable_get('html_title_allowed_elements', ['em', 'sub','sup']);
+
+      $encoded_title = \Drupal\Component\Utility\Xss::filter($node->title, $elements);
+
+      // @FIXME
+// l() expects a Url object, created from a route name or external URI.
+// $node_title = ($node->status) ? l($encoded_title, 'node/' . $node->nid, ['html' => TRUE]) : $encoded_title;
+
+      $vars['output'] = $node_title . '<br/>' . $vars['output'];
+    }
+  }
+  elseif (in_array($vars['field']->field, ['node','taxonomy_term']) && !empty($vars['output'])) {
+    $title = ('node' == $vars['field']->field) ?
+      $vars['row']->entity->node->title : $vars['row']->entity->taxonomy_term->name;
+    $sanitized_title = \Drupal\Component\Utility\Html::escape($title);
+
+    // @FIXME
+// // @FIXME
+// // This looks like another module's variable. You'll need to rewrite this call
+// // to ensure that it uses the correct configuration object.
+// $elements = variable_get('html_title_allowed_elements', ['em', 'sub', 'sup']);
+
+    $html_title = \Drupal\Component\Utility\Xss::filter($title, $elements);
+
+    $vars['output'] = str_replace($sanitized_title, $html_title, $vars['output']);
+  }
+}
+
+/**
+ * Implements hook_preprocess_block().
+ */
+function iflc_html_title_preprocess_block(&$vars) {
+  if (!empty($vars['block']->title) && '<none>' != $vars['block']->title) {
+    // @FIXME
+// // @FIXME
+// // This looks like another module's variable. You'll need to rewrite this call
+// // to ensure that it uses the correct configuration object.
+// $elements = variable_get('html_title_allowed_elements', array('em', 'sub', 'sup'));
+
+    $vars['block']->subject = \Drupal\Component\Utility\Xss::filter($vars['block']->title, $elements);
+  }
+}
+
+/**
+ * Helper function to italicize "Insights" in Insights Magazine.
+ */
+function _htmlize_link_title(&$link) {
+  // @FIXME
+// // @FIXME
+// // This looks like another module's variable. You'll need to rewrite this call
+// // to ensure that it uses the correct configuration object.
+// $elements = variable_get('html_title_allowed_elements', array('em', 'sub', 'sup'));
+
+  $link['#title'] = \Drupal\Component\Utility\Xss::filter($link['#title'], $elements);
+  $link['#localized_options']['html'] = TRUE;
+}

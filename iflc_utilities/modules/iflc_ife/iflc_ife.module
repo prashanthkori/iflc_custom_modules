@@ -1,0 +1,152 @@
+<?php
+
+use Drupal\Core\Template\Attribute;
+use Drupal\Core\Render\Element;
+
+/**
+ * Implements hook_theme().
+ */
+function iflc_ife_theme() {
+  return [
+    'inline_form_error' => [
+      'render element' => 'element',
+      'file' => 'iflc_ife.theme.inc',
+    ],
+  ];
+}
+
+/**
+ * Implements hook_form_alter() for a form.
+ * Output the markup of the inline errors. These error messages printed by
+ * this function will be used by the theme function theme_inline_form_error().
+ * an 'error' class.
+ */
+function iflc_ife_form_alter(&$form, $form_state, $form_id)
+{
+    // Add custom validation function to the form.
+    $form['#validate'][] = 'iflc_ife_form_validator';
+}
+
+/**
+ * Custom form validation handler.
+ */
+function iflc_ife_form_validator(&$form, $form_state)
+{
+    // Retrieve the form errors using FormStateInterface.
+    $form_errors = $form_state->getErrors();
+
+    // If there are errors, call the custom error handler.
+    if (!empty($form_errors)) {
+        _set_inline_form_error($form, $form_state);
+    }
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for webform elements.
+ */
+function iflc_ife_preprocess_webform_element(&$variables) {
+  // Check if the element has any errors.
+  if (!empty($variables['element']['#errors'])) {
+      // Ensure 'attributes' exists and is an Attribute object.
+      if (!isset($variables['attributes'])) {
+          $variables['attributes'] = new Attribute();
+      }
+      
+      // Add the 'error' class to the element.
+      $variables['attributes']->addClass('error');
+  }
+}
+
+/**
+ * Implements hook_module_implements_alter() f
+ */
+function iflc_ife_module_implements_alter(&$implementations, $hook)
+{
+    if ($hook == 'form_alter') {
+        // Get the group to modify
+        $group = $implementations['iflc_ife'];
+
+        // Unset the old implementation
+        unset($implementations['iflc_ife']);
+
+        // Re-add it with the modified order or group
+        $implementations = ['iflc_ife' => $group] + $implementations;
+    }
+}
+
+
+/**
+ * Helper function to check if a form element has an error.
+ *
+ * This function will then set the error on the element to be later used
+ * by our theming function theme_inline_form_error().
+ *
+ * An $element may have the property #ife_mode which will dictate whether
+ * to have inline form errors for the element. #ife_mode can be the
+ * following values:
+ * - disabled : do not transform error into an inline form error.
+ * - enabled : transform error message into an inline form error.
+ * - both : retain the drupal message for the error as well as transform error
+ * message into an inline form error.
+ */
+
+function _set_inline_form_error(&$element, $form_state) {
+  // Use the Messenger service to retrieve the error messages in Drupal 10.
+  $messenger = \Drupal::service('messenger');
+  $error_messages = $messenger->all()['error'] ?? [];
+
+  // If no error messages exist, return early.
+  if (empty($error_messages)) {
+    return;
+  }
+
+  // Skip processing if inline error mode is disabled.
+  if (isset($element['#ife_mode']) && $element['#ife_mode'] === 'disabled') {
+    return;
+  }
+
+  // Get form errors from FormState.
+  $errors = $form_state->getErrors();
+  $element_id = implode('][', $element['#parents']);
+
+  if (!empty($errors[$element_id])) {
+    $error_message = $errors[$element_id];
+
+    // Check if the error exists in Messenger.
+    $error_id = array_search($error_message, $error_messages, true);
+
+    if ($error_id !== false) {
+      if (!isset($element['#ife_mode']) || $element['#ife_mode'] === 'enabled') {
+        // Remove all error messages since Messenger does not support selective deletion.
+        $messenger->deleteAll();
+      }
+
+      _rewrite_error_message($error_message, $element);
+
+      // Add the error message to the element.
+      $element['#error'][] = [
+        'message' => $error_message,
+        'class' => 'error-server',
+      ];
+
+      // Add in our theme wrapper on the fly.
+      if (!isset($element['#theme_wrappers'])) {
+        $element['#theme_wrappers'] = [];
+      }
+
+      if (!in_array('inline_form_error', $element['#theme_wrappers'])) {
+        array_unshift($element['#theme_wrappers'], 'inline_form_error');
+      }
+
+      //Fount a matching error, no need to continue.
+      return;
+    }
+  }
+
+  // Recursively check all child elements.
+  foreach (Element::children($element) as $key) {
+    if (isset($element[$key]) && $element[$key]) {
+      _set_inline_form_error($element[$key], $form_state);
+    }
+  }
+}
